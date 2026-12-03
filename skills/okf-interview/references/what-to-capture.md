@@ -65,6 +65,7 @@ Ask for each external system or other team's service the code talks to. These fa
 Cite the real path and symbol. Frame questions around consequences.
 
 - "`X` is set to 20 (path#symbol). What would go wrong if someone changed it? Where did the value come from?"
+- "A call to X can end in these ways: returns A, returns B, raises C (escapes the handler), raises D. What does each mean, and what should happen next?" List every outcome, including exceptions the library raises that the code does not catch.
 - "There are two implementations of Y (`a.py`, `b.py`). Which is the future? Can either be deleted?"
 - "This catch swallows Z (path#symbol). Is that deliberate? What should happen to the caller?"
 - "Commit `abc123` reverted `def456` ('fix retry storm'). What happened, and what should nobody try again?"

@@ -31,6 +31,7 @@ Spend a bounded pass (minutes, not hours) building a map, not a description. You
 - Two ways of doing one thing (old and new client, v1 and v2 handler, a feature flag with both branches live).
 - Code that looks dead, unreachable, or duplicated; skipped or quarantined tests; tests that mock away the interesting part.
 - **Boundaries with external systems**: calls to other teams' services, vendors, queues, databases owned elsewhere, generated or vendored code. These matter most: an external system's conventions (what a timeout means, duplicate handling, reason codes, template names, schedules) are invisible to the code and its tests, and an agent guesses them wrong.
+- **Every way each boundary call can end.** For each call to another system, list every outcome the caller can see: each returned state, and each exception that escapes the handler. Read the library to find the escapes (a timeout while reading the response body often surfaces as a different exception type from a connect timeout). Ask the engineer what each outcome means and what should happen next. An outcome nobody has thought about is exactly the knowledge nobody will volunteer.
 - Look-alikes: two classes, modules or repositories with similar names where only one is current.
 - Lifecycle edges and variants the code handles in one place but the business treats differently: closing, deleting, migrating, refunding; product types, tenants, regions; end of day or month.
 - **Git history**: reverts, hotfixes, "fix again" commits, files with many authors or churn, large deletions, commit messages that mention incidents or customers. `git log --oneline -- <path>`, `git log -S '<value>'` and `git blame` on an odd line are often the best questions you have.
@@ -110,9 +111,12 @@ Write each concept for an agent mid-task:
 Re-read every sentence of every concept against the one test. Delete:
 
 - Descriptions of what the code does ("`submit` posts JSON to `/batches` and returns…").
+- Repository overviews, architecture summaries and generic advice. They are what agents and `/init` commands write by default, and they raised cost without raising success in a 2026 study of context files.
 - Library or framework behaviour the agent can look up.
 - Values that are visible in the code, unless the concept is about *why* that value (then say why, and anchor the value).
 - Hedging and provenance commentary in the body ("this was not established in the interview"). Provenance belongs in `sources` and footnotes; gaps belong in one `Unknown:` line.
+
+Then read each concept as the agent that will receive it: *could I make the right change, or know to stop and ask, from this concept alone?* If not, it is missing the action, the scope or where to check.
 
 What remains should be mostly *why*, *what not to do*, *who*, *when*, and *what nobody knows*. `check_content.py` warns on sentences that look like code description and on long concepts; treat each warning as a prompt to cut.
 
@@ -171,6 +175,10 @@ These notes can be out of date. Before relying on one, check it against the code
 ```
 
 Point at a path that exists in the repository: propose copying `find_concepts.py` (standard library only) to the repository's `scripts/` folder, since a coding agent will not have this skill installed. List at most five hard rules inline (the ones with an incident, money, data or credentials behind them); the rest stay one command away.
+
+Two optional ways to put a rule where the agent already looks, proposed to the user, not made:
+- **A one-line comment at the anchor** for each hard rule, for example `# No retries here: see knowledge/invoices/never-retry-submit.md (INC-0412).` An agent always reads the code it edits, so this is the one pointer it cannot miss. Keep it to the rule and the link, so it cannot drift far from the concept, and anchor the concept on that line.
+- **A pre-edit hook**, if the team's agent supports one, that runs `find_concepts.py` on the file about to be edited and shows the result. It removes the need for the agent to remember the command.
 
 ## Updating a bundle
 
