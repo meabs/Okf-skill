@@ -16,8 +16,9 @@ The test for every sentence: *would a capable agent with full read access to the
 | **Ownership** | Who must agree, review or be told; coordination with other teams. | CODEOWNERS (if any) says who reviews, not who decides or who breaks. | "Changing the payload shape needs the partner team; they deploy on Thursdays only." |
 | **Release Constraint** | Deploy order, compatibility while old and new versions run together, migrations that must land first, rollback hazards. | Each change looks correct and passes CI on its own; the hazard is between services. | "Add the new field to the consumer and deploy it before the producer sends it; a rollback of the consumer must not drop rows it cannot read." |
 | **Look-alike** | Two classes, modules, endpoints or repositories with similar names, where only one is current or right for a task. | Search finds both; nothing says which. | "`PersistableOrder` in `model/` is current; the one in `legacy/` is kept for the v1 export only." |
+| **Exemplar** | Which existing file is the model to copy for a kind of change, and which pattern must not be copied. | Agents copy what exists; with three styles in the code, a sentence competes with two bad examples. | "New outbound clients follow `app/clients/catalogue.py`. Do not copy `legacy/http.py`: it swallows errors." |
 | **Environment** | How production differs from the repo: config values, flags, data volume and shape, real traffic, infrastructure. | Production config and data are not in the repository. | "The flag defaults off in code but is on for every production tenant except two." |
-| **Verification** | How to know a change is right: which tests are trusted, which are not, what to check by hand, what a reviewer looks for. | Green tests look the same whether they test anything or not. | "The integration tests mock the vendor; nothing tests a real timeout. Check staging logs." |
+| **Verification** | How to know a change is right: the one command that proves it and its prerequisites, which tests are trusted and which are not, what to check by hand. | Green tests look the same whether they test anything or not; prerequisites (services, data, `.env`) are rarely written down. | "The integration tests mock the vendor; nothing tests a real timeout. `make e2e` needs the local queue running first (`make queue`)." |
 | **Procedure** | Steps an agent or person must follow (release, migration, recovery) that are not scripted. | The steps live in people's heads or a wiki. | "To rotate the token: …, then restart the workers in order …" |
 | **Known Unknown** | Something nobody knows, and what to do meanwhile. | The agent cannot tell "unexplained" from "important and unexplained". | "Nobody knows why the limit is 20; it was inherited. Treat it as arbitrary but do not change it in the same PR as other changes." |
 
@@ -36,6 +37,9 @@ Use these before showing any code. They surface knowledge the code gives no hint
 
 - If an agent were making a change here tomorrow, what would you warn it about?
 - What do new people get wrong here? Which review comment do you keep writing?
+- Take the last two or three changes here. What did whoever made them need to know that the repository did not tell them?
+- Which file should someone copy when adding a new one of these? Which should nobody copy?
+- What one command proves a change here works, and what has to be running or set up first?
 - What looks wrong, ugly or redundant here but is deliberate?
 - What has gone wrong in production here, and what changed because of it?
 - What is changing soon? What should nobody build on?
@@ -53,7 +57,8 @@ Ask for each external system or other team's service the code talks to. These fa
 - Limits: rate, size, quotas; what happens over them.
 - Schedules and cut-offs: batch windows, reconciliation times, settlement days.
 - Who reads what we produce (reports, events, exports), and what breaks for them if it changes.
-- Where the truth lives: a contract file in the repo, vendor documentation, a dashboard. Record it so the agent can verify.
+- Is there a versioned contract (OpenAPI, schema, template list)? Is it in the repository, pinned, and complete, with every success and error response? If so, point to it and capture only what it cannot carry. If not, log a follow-up to vendor or complete it.
+- Where the truth lives: a contract file in the repo, vendor documentation, a dashboard. Record it, and the version of the other system the fact describes, so the agent can verify.
 
 ## Anchored rounds (from your scouting)
 

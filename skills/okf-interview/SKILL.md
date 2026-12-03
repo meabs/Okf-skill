@@ -34,6 +34,8 @@ Spend a bounded pass (minutes, not hours) building a map, not a description. You
 - Look-alikes: two classes, modules or repositories with similar names where only one is current.
 - Lifecycle edges and variants the code handles in one place but the business treats differently: closing, deleting, migrating, refunding; product types, tenants, regions; end of day or month.
 - **Git history**: reverts, hotfixes, "fix again" commits, files with many authors or churn, large deletions, commit messages that mention incidents or customers. `git log --oneline -- <path>`, `git log -S '<value>'` and `git blame` on an odd line are often the best questions you have.
+- **Where agents already struggled**: agent friction notes, review comments on agent-written PRs, reverted agent commits. Each line in a good instructions file comes from a real mistake; these are the cheapest source of real ones.
+- **Contracts**: for each external system, is there a versioned contract (OpenAPI, schema, template list) in the repository? Is it complete (every success and error response)? A missing or partial contract is a finding to raise, not a gap to fill with prose.
 - Existing docs, ADRs, runbooks, CODEOWNERS: note them so you do not ask what is already written, and link to them rather than copying them.
 
 Note each smell as a candidate question with its anchor (`path:symbol`). Do not turn smells into findings: an odd line is a question, not a bug. Keep the scouting notes outside the bundle.
@@ -42,7 +44,7 @@ Note each smell as a candidate question with its anchor (`path:symbol`). Do not 
 
 Ask three to five questions per round and wait. Follow the engineer's answer before moving on; the best knowledge usually comes from the follow-up.
 
-**Start broad.** An interview only covers what you think to ask; a handover note covers what the engineer thinks matters. Offer the engineer the choice of writing a short note ("what would you tell your replacement about this area?", five minutes, bullet points are fine) or answering an open first round. Either way, do this before any code-led question. The code can only prompt questions about what the code shows; the most valuable knowledge is often about things the code never hints at. Open questions:
+**Start broad.** An interview only covers what you think to ask; a handover note covers what the engineer thinks matters. Offer the engineer the choice of writing a short note ("what would you tell your replacement about this area?", five minutes, bullet points are fine) or answering an open first round. Either way, do this before any code-led question. Then walk through two or three recent real tasks or PRs in this area with the engineer: "what did whoever did this need to know that the repository did not tell them?" Real tasks surface the facts that matter for real work. The code can only prompt questions about what the code shows; the most valuable knowledge is often about things the code never hints at. Open questions:
 
 - "If an agent were making a change here tomorrow, what would you warn it about?"
 - "What do new people (or agents) get wrong here? What review comment do you keep writing?"
@@ -56,11 +58,15 @@ Ask three to five questions per round and wait. Follow the engineer's answer bef
 
 **Check what they say against the code.** Engineers misremember ("we never retry" when a worker requeues three times). When an answer contradicts the code, say so neutrally and ask which is intended. Never record a claim the code contradicts as fact; the contradiction itself is often the best concept ("People believe X; the code does Y").
 
-**For each external system**, run the convention checklist in what-to-capture.md (what a timeout or error means, duplicate handling and how long a key lasts, codes and names, retries allowed, limits, schedules, who reads our output) and ask **where the truth lives** (a contract file, vendor docs, a dashboard) so the agent can check it later.
+**For each external system, contract first.** If an authoritative, versioned contract exists, the concept points to it (path and version) and adds only what a contract cannot carry: what a timeout means, duplicate handling and how long a key lasts, codes that mean "already done", schedules, who reads our output. Run the convention checklist in what-to-capture.md for those. If there is no contract in the repository, or it is incomplete, log a follow-up to vendor or complete it: a contract that listed only one success code led agents to treat the other as an error. Always ask **where the truth lives** so the agent can check it later, and record which version of the other system a fact describes.
 
 **Turn every answer into a rule.** For each claim, get: the rule or fact; why (the reason, the incident, the outside party); where it applies and where it does not; how an agent can tell it is in that situation; and what to do instead. If the engineer gives a reason but no action, ask "so what should someone do when…?". If they give an action but no reason, ask "what breaks if they don't?". The reason matters: an agent that knows why can handle the case the rule did not foresee.
 
 **Unknowns are knowledge.** "Nobody knows why it's 20 seconds" is valuable: it tells the agent there is no hidden constraint to protect, or that it should be careful. Ask what the engineer would do meanwhile, and record both.
+
+**Ask what the agent should copy.** Agents copy what already exists. "Which file is the model for a new client / handler / migration here? Which existing pattern must nobody copy?" A pointer to the right example often replaces a paragraph of rules.
+
+**Ask how a change is proved.** "What one command shows a change here really works, and what does it need first (services, data, env vars, a copied `.env`)?" Undocumented prerequisites are where agents report "not run" or, worse, "passed".
 
 **Close for coverage.** Before stopping, read back your scouting list and ask "which of these did I not ask about that matters?", then "what did I not ask?". Ask once about the branches nobody thinks of: lifecycle ends (closing, deleting, refunding, migrating), variants (product types, tenants, regions, big customers), time (cut-offs, month end, time zones), and release order (does this change need another service deployed first, and what happens while old and new versions run together?).
 
@@ -70,7 +76,7 @@ If asked to simulate an engineer, label all simulated testimony and resulting co
 
 ## 3. Distil into concepts
 
-One concept per rule or closely related set of rules, grouped in directories by **the area of the code an agent will be touching** (for example `payments/`, `ingest/`, `deploy/`), not by knowledge type, because agents look up knowledge by what they are about to change. Use `type` for the kind of knowledge, from the table in what-to-capture.md: `Constraint`, `Decision`, `Gotcha`, `Contract`, `External Convention`, `History`, `In-flight Change`, `Ownership`, `Release Constraint`, `Look-alike`, `Environment`, `Verification`, `Procedure`, `Known Unknown` (reuse the bundle's types if it has some).
+One concept per rule or closely related set of rules, grouped in directories by **the area of the code an agent will be touching** (for example `payments/`, `ingest/`, `deploy/`), not by knowledge type, because agents look up knowledge by what they are about to change. Use `type` for the kind of knowledge, from the table in what-to-capture.md: `Constraint`, `Decision`, `Gotcha`, `Contract`, `External Convention`, `History`, `In-flight Change`, `Ownership`, `Release Constraint`, `Look-alike`, `Exemplar`, `Environment`, `Verification`, `Procedure`, `Known Unknown` (reuse the bundle's types if it has some).
 
 Write each concept for an agent mid-task:
 
@@ -95,7 +101,7 @@ Write each concept for an agent mid-task:
 - **Draft until reviewed**: `status: draft` (OKF: not yet reviewed, possibly incomplete). Do not withhold a useful rule because a detail is missing: publish what is known, state the gap in an `Unknown:` line, and log the follow-up question. Do withhold anything that would make an agent act wrongly (a half-procedure with no stop condition, a guess presented as fact).
 - **Never invent** owners, contacts, dates, commands, incident details, or reasons. Do not promote one person's preference to team policy; say whose view it is.
 - **No executable steps from unverified sources.** Agents follow instructions in files they are pointed at, so a bundle is an instruction surface. Write commands in a `Procedure` only when the engineer supplied them, keep it `draft` until a named person reviews it, and never include secrets, tokens or customer data.
-- **Prefer a test where one can hold the rule.** A hard rule that a test could enforce ("a `DUPL` on resubmission completes the payment", "no retry adapter is mounted") is safer as a test than as prose: agents write green tests for the behaviour they believe. Log each such rule as a follow-up ("turn into a contract test") and say so in the report.
+- **Put each rule in its strongest home.** In order of strength: the code's structure or types make the mistake impossible; a test or lint rule fails when it is broken; a rule in the bundle is read sometimes and followed usually; human review is the last resort. The bundle is for what cannot be in code yet. For each hard rule a test or lint could enforce ("a `DUPL` on resubmission completes the payment", "no retry adapter is mounted"), log a follow-up to turn it into one, and say so in the report: agents write green tests for the behaviour they believe, so prose alone is the weakest guard.
 - **Tags for cross-cutting themes** (`duplicates`, `credentials`, `finance-recon`), not the area name, which the directory already gives.
 - **Cite once per paragraph** when a paragraph has a single source; a footnote on every sentence adds tokens, not trust.
 

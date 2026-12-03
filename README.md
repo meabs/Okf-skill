@@ -6,7 +6,7 @@ A coding agent can read every line of a repository. It cannot read the engineer'
 
 ## Why that test
 
-The rules are grounded in the author's agent experiments ([experiments](https://github.com/meabs/experiments), [OKFExperiment](https://github.com/meabs/OKFExperiment)); [references/evidence.md](skills/okf-interview/references/evidence.md) lists each finding and what the skill does about it.
+The rules are grounded in the author's agent experiments ([experiments](https://github.com/meabs/experiments), [OKFExperiment](https://github.com/meabs/OKFExperiment)) and the [Programming the Loop](https://programmingtheloop.com) guide; [references/evidence.md](skills/okf-interview/references/evidence.md) lists each finding and what the skill does about it.
 
 
 The [OKF experiments](https://github.com/meabs/OKFExperiment) measured this. Knowledge about a repository the agent could already read did not improve accuracy, cost up to 1.3 times the tokens, and when it was out of date the agent repeated it confidently. Knowledge the agent could not get any other way (another team's service, facts outside the workspace) moved pass rates from 3 of 20 to 18 of 20. So the skill writes down the second kind and points at the code for the first.

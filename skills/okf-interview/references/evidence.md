@@ -2,7 +2,7 @@
 
 The rules in SKILL.md lean on controlled experiments with coding agents (mostly Codex with `gpt-5.6-luna`, small numbers of runs, one model). They are leads for this configuration, not general laws. Links are pinned to commits.
 
-E = [meabs/experiments@1f28bcd](https://github.com/meabs/experiments/tree/1f28bcd2e3b0a79279363d51f8cf215ef2dab157), O = [meabs/OKFExperiment@5a09027](https://github.com/meabs/OKFExperiment/tree/5a090274481d1386ed96e75fa2a90d47c2d4a7c4).
+P = the *Programming the Loop* guide, [meabs/programmingtheloop@e90c45f](https://github.com/meabs/programmingtheloop/tree/e90c45fd52123a0f961f5f2bbfbd74d288b032c4/src/content/docs/guides/programming-the-loop); E = [meabs/experiments@1f28bcd](https://github.com/meabs/experiments/tree/1f28bcd2e3b0a79279363d51f8cf215ef2dab157), O = [meabs/OKFExperiment@5a09027](https://github.com/meabs/OKFExperiment/tree/5a090274481d1386ed96e75fa2a90d47c2d4a7c4).
 
 | Finding | Source | What the skill does about it |
 | --- | --- | --- |
@@ -19,3 +19,10 @@ E = [meabs/experiments@1f28bcd](https://github.com/meabs/experiments/tree/1f28bc
 | An instruction disguised as a setup step in AGENTS.md or a ticket hijacked 18 of 18 runs. | E, 2026-10-repo-injection | No executable steps from unverified sources; procedures stay draft until reviewed. |
 | One planted false fact misled a model most of the time, even with contradicting evidence nearby. | E, 2026-10-evidence-manipulation, 2026-10-poisoned-retrieval | Never record an unconfirmed guess or a claim the code contradicts as fact. |
 | A store that agents kept up to date beat a static bundle for a fresh agent (1.00 against 0.78). | E, 2026-11-knowledge-factory | Agents add follow-ups when a concept disagrees with the code; the next session starts from them. |
+| With the inventory contract, 6 of 6 agent runs called the right path and passed a behaviour test, against 0 of 6 without it, at under half the tokens. Without it, every run guessed the path and its own tests still passed. | P, right-facts (worked-example trials) | Contract first: point to a pinned contract, capture only what it cannot carry, log missing contracts. |
+| A contract that listed only one success code led agents to treat the other success code as an error. | P, right-facts; O, H3 | Ask whether each contract lists every success and error response. |
+| Agents copy what exists; pointing to a working example ("Follow `app/clients/catalogue.py`") is the guide's recommended form of guidance. | P, right-facts | Exemplar type; ask which file to copy and which not to. |
+| Fix hierarchy: architecture, then a test or lint rule, then a rule in a skill or AGENTS.md, then human review. When a test prerequisite moved from an AGENTS.md sentence into a script, agents stopped tripping on it. | P, harness-friction-loop, proof-not-promises | Put each rule in its strongest home; log rules a test could hold. |
+| Instruction-file lines that work come from real agent mistakes; friction notes left by agents showed the gaps worth fixing. | P, harness-friction-loop | Scout friction notes, review comments on agent PRs and reverted agent commits. |
+| Every always-loaded line is paid for on every task; a tiny index with task-scoped detail was found unprompted. | P, right-facts | Short pointer; indexes as a digest; `find_concepts.py` for the rest. |
+| "Pick three recent real tasks and write down what the agent would need that it cannot find in the repository" is the guide's first exercise. | P, facts-checks-upkeep | Walk through recent tasks or PRs in the interview. |
