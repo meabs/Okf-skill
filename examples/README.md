@@ -41,3 +41,18 @@ Unknowns are now usable. Before, "nobody knows why the timeouts are 3 s and 20 s
 - `after/evidence/`: the interviewer's scouting notes, the questions and fictional answers, and the synthetic git history.
 - `after/repo/`: the code the anchors point at (same file as `fixture/client.py`).
 - `before/`: the earlier output, review log and evidence, kept for comparison.
+
+## Run 2: the latest skill on the same scenario
+
+`invoice-import/after-run2/` is a second simulated run with the final version of the skill (handover note first, anchored rounds, coverage close). The same fictional engineer this time wrote a handover note with one deliberate mistake (timeouts "5 s and 30 s") and answered the new coverage questions.
+
+| | run 1 (`after/`) | run 2 (`after-run2/`) |
+| --- | --- | --- |
+| Rules | 12 | 13 |
+| Found only in run 2 | | the vendor's 22:00 cut-off and a month-end deploy freeze; corrections need a new batch reference; vendor response codes and where the (incomplete) contract lives; token handling in errors and URLs |
+| Found only in run 1 | the read-body `ConnectionError` gap | |
+| Engineer's wrong claim | none planted | caught by checking against the code and git history, then corrected |
+| Rules logged to become tests | 0 | 4 (F10 to F13) |
+| Proposed AGENTS.md lines | 1 sentence | 4 lines: `find_concepts.py`, five hard rules, the verify-before-relying line |
+
+One run each, both role-played, so this shows what the output looks like, not a measured improvement. Run 1's engineer volunteered the `ConnectionError` gap; in run 2 nobody raised it, which is the coverage risk of any interview.

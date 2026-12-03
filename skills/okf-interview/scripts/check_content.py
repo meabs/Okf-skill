@@ -22,7 +22,7 @@ from pathlib import Path
 PLACEHOLDER = re.compile(r"<Lead with|<The reason|<Anchors and|<What to do|<What nobody|<Interview topic|<Code evidence|<Specific decision|\bTODO\b|\bTBD\b|\bFIXME\b")
 DIALOGUE = re.compile(r"^\s*(?:Q\d*|A\d*|Engineer|Interviewer)\s*[:)]", re.M)
 GAP = re.compile(r"not established|was not supplied|were not supplied|to be confirmed|needs? clarification|unanswered|open question|not yet known|unconfirmed|not provided|unknown from", re.I)
-ITEM = re.compile(r"(?:review|follow-up|followup)(?: items?)?\s+([A-Z]\d{2,3}(?:\s*(?:,|and)\s*[A-Z]\d{2,3})*)", re.I)
+ITEM = re.compile(r"(?:review|follow-ups?|followups?)(?: items?)?\s+([A-Z]\d{2,3}(?:\s*(?:,|and)\s*[A-Z]\d{2,3})*)", re.I)
 ID = re.compile(r"[A-Z]\d{2,3}")
 # "`symbol` sets/returns/calls ..." or "The function/method/class ... returns ..." : narration of code behaviour.
 CODE_VERB = r"(?:sets|returns|calls|passes|raises|catches|imports|defines|creates|posts|sends|parses|reads|writes|wraps|strips|loops|iterates|instantiates|initiali[sz]es|invokes|checks whether|is called)"

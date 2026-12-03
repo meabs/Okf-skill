@@ -132,7 +132,7 @@ Indexes are what an agent reads first, so make them the digest:
 - **Root `index.md`**: frontmatter with `okf_version: "0.3"`, a title, and a one-sentence routing `description`. Body: one entry per area, `* [Area](area/index.md) - Read before changing <paths>; <what it covers>; N rules.`
 - **Area `index.md`** (no frontmatter): entries `* [Rule title](file.md) - description`, grouped under headings **by consequence, most serious first**: hard rules (an incident, money, data or credentials behind them), then agreements with other teams and systems, then unknowns and how to check a change. Because titles are the rules, an agent reading only this file has every rule in a few hundred tokens and opens a concept only for the reason and scope.
 
-Add a dated entry to `log.md`.
+Write the area index by hand once the concepts exist (skip `--index-note`, which appends in creation order). Add a dated entry to `log.md`.
 
 Then run all four checks and fix what they report:
 
@@ -143,7 +143,7 @@ python3 -I <skill-dir>/scripts/check_content.py <bundle> --log <follow-ups>   # 
 python3 -I <skill-dir>/scripts/check_anchors.py <bundle> --repo <repo>        # anchors that no longer exist or changed since written
 ```
 
-`find_concepts.py <bundle> <path>[#symbol]` lists the rules anchored on a file or symbol. It is what the agent-instructions pointer tells a coding agent to run before it edits a file.
+`find_concepts.py <bundle> <path>[#symbol]` lists the rules anchored on a file or symbol (a directory anchor matches every file and symbol under it). It is what the agent-instructions pointer tells a coding agent to run before it edits a file.
 
 A passing check does not make content true. If PyYAML is missing, use a virtual environment rather than installing globally; if a check cannot run, say so.
 
@@ -153,7 +153,7 @@ A passing check does not make content true. If PyYAML is missing, use a virtual 
 * **F01** (open) - `path#symbol`. Why it matters: <one line>. Ask: "<the exact question>". Concept: <area>/<file>.md
 ```
 
-In the concept, cite it at the end of the `Unknown:` line as `(follow-up F01)`; `check_content.py --log` checks the ID exists. When a later session answers it, update the concept and change `(open)` to `(done YYYY-MM-DD)`.
+In the concept, cite it at the end of the `Unknown:` line as `(follow-up F01)` or `(follow-ups F01, F02)`; `check_content.py --log` checks the ID exists. When a later session answers it, update the concept and change `(open)` to `(done YYYY-MM-DD)`.
 
 A `Known Unknown` concept may have no reason to give; that is the point of it. Do not invent one; `check_content.py` does not ask for **Why:** on that type.
 
@@ -165,12 +165,12 @@ Knowledge an agent never opens does nothing, and agents rarely open guidance the
 
 ```markdown
 ## Team knowledge (knowledge/)
-Before editing a file under src/invoices/, run `python3 <skill-dir>/scripts/find_concepts.py knowledge <file>` and read what it lists.
+Before editing a file under src/invoices/, run `python3 scripts/find_concepts.py knowledge <file>` and read what it lists.
 Hard rules: never add retries around BatchClient.submit; never resend an `unknown` batch; never log payloads or tokens.
 These notes can be out of date. Before relying on one, check it against the code and the contract it names. If they disagree, follow the code or contract, say so in your summary, and add a follow-up to knowledge-followups.md. Do not edit the concepts yourself.
 ```
 
-List at most five hard rules inline (the ones with an incident, money, data or credentials behind them); the rest stay one command away.
+Point at a path that exists in the repository: propose copying `find_concepts.py` (standard library only) to the repository's `scripts/` folder, since a coding agent will not have this skill installed. List at most five hard rules inline (the ones with an incident, money, data or credentials behind them); the rest stay one command away.
 
 ## Updating a bundle
 
