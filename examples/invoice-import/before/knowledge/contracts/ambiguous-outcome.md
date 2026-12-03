@@ -6,10 +6,10 @@ status: draft
 x-okf-interview-synthetic: true
 sources:
   - id: scenario
-    resource: "Fictional interview on 2026-11-22, rounds 1 and 2 and curated readback; actual retained messages in examples/invoice-import/evidence/interview.md outside this bundle"
+    resource: "Fictional interview on 2026-11-22, rounds 1 and 2 and curated readback; actual retained messages in examples/invoice-import/before/evidence/interview.md outside this bundle"
     title: "Synthetic partner invoice-import scenario"
   - id: caller
-    resource: "Synthetic examples/invoice-import/fixture/client.py, SHA-256 dc69af0659648a499bc71aa459e865e6648a563977eedfb4b540f3956a1c890f; static evidence in examples/invoice-import/evidence/source-analysis.md outside this bundle"
+    resource: "Synthetic examples/invoice-import/fixture/client.py, SHA-256 dc69af0659648a499bc71aa459e865e6648a563977eedfb4b540f3956a1c890f; static evidence in examples/invoice-import/before/evidence/source-analysis.md outside this bundle"
     title: "BatchClient source snapshot"
   - id: requests-exceptions
     resource: "https://github.com/psf/requests/blob/3c7baaa05ab4aa49cc819ce3a819d260de19c157/src/requests/exceptions.py"
