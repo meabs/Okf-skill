@@ -7,18 +7,18 @@ description: Interview an engineer to capture what a coding agent needs but cann
 
 A coding agent can read every line of the repository. It cannot read the engineer's head. This skill interviews the engineer and writes down only what lives there: why things are the way they are, which rules come from outside the code, what has gone wrong before, what looks wrong but is deliberate, what is about to change, and who has to agree. The output is an OKF v0.3 bundle that an agent reads before it changes the code.
 
-**The one test.** Before writing any sentence, ask: *would a capable agent with full read access to this repository and its git history get this wrong, or be unable to decide, without this sentence?* If no, cut it. Knowledge that restates readable code costs the agent tokens, adds no accuracy, and goes out of date silently (this was measured: see the README). Point at code with a path and symbol; never describe what it does.
+**The one test.** Before writing any sentence, ask: *would a capable agent with full read access to this repository and its git history get this wrong, or be unable to decide, without this sentence?* If no, cut it. Knowledge that restates readable code costs the agent tokens, adds no accuracy, and goes out of date silently (measured: see references/evidence.md). Point at code with a path and symbol; never describe what it does.
 
-Read [references/what-to-capture.md](references/what-to-capture.md) for the kinds of knowledge that pass the test and the questions that draw them out, and [references/okf-authoring.md](references/okf-authoring.md) before writing files.
+Read [references/what-to-capture.md](references/what-to-capture.md) for the kinds of knowledge that pass the test and the questions that draw them out, [references/evidence.md](references/evidence.md) for the experiments behind these rules, and [references/okf-authoring.md](references/okf-authoring.md) before writing files.
 
 ## Workflow
 
 1. **Scout** the code and history for places where hidden knowledge lives (bounded; do not write anything yet).
-2. **Interview** in short rounds: open questions first, then questions anchored on what you found.
+2. **Interview**: a handover note or open round first for breadth, then rounds anchored on what you found, then a coverage close.
 3. **Distil** each answer into a rule an agent can act on, with its reason and where it applies.
 4. **Cut** every sentence that fails the one test.
 5. **Read back** the rules to the engineer, then **write** the bundle and run the checks.
-6. **Wire it in**: propose a one-line pointer from the agent instructions file (`AGENTS.md`, `CLAUDE.md`) to the bundle.
+6. **Wire it in**: propose a short pointer in the agent instructions file (`AGENTS.md`, `CLAUDE.md`) that names the hard rules and tells the agent to verify before relying.
 
 ## 1. Scout for hidden knowledge
 
@@ -30,7 +30,9 @@ Spend a bounded pass (minutes, not hours) building a map, not a description. You
 - Defensive or odd code: broad catches, double checks, deliberate ordering, disabled defaults, `# don't change`, `HACK`, `XXX`, `TODO` with no ticket.
 - Two ways of doing one thing (old and new client, v1 and v2 handler, a feature flag with both branches live).
 - Code that looks dead, unreachable, or duplicated; skipped or quarantined tests; tests that mock away the interesting part.
-- Boundaries: calls to other teams' services, vendors, queues, databases owned elsewhere, generated code, vendored code.
+- **Boundaries with external systems**: calls to other teams' services, vendors, queues, databases owned elsewhere, generated or vendored code. These matter most: an external system's conventions (what a timeout means, duplicate handling, reason codes, template names, schedules) are invisible to the code and its tests, and an agent guesses them wrong.
+- Look-alikes: two classes, modules or repositories with similar names where only one is current.
+- Lifecycle edges and variants the code handles in one place but the business treats differently: closing, deleting, migrating, refunding; product types, tenants, regions; end of day or month.
 - **Git history**: reverts, hotfixes, "fix again" commits, files with many authors or churn, large deletions, commit messages that mention incidents or customers. `git log --oneline -- <path>`, `git log -S '<value>'` and `git blame` on an odd line are often the best questions you have.
 - Existing docs, ADRs, runbooks, CODEOWNERS: note them so you do not ask what is already written, and link to them rather than copying them.
 
@@ -40,7 +42,7 @@ Note each smell as a candidate question with its anchor (`path:symbol`). Do not 
 
 Ask three to five questions per round and wait. Follow the engineer's answer before moving on; the best knowledge usually comes from the follow-up.
 
-**Round 1 is open, not code-led.** The code can only prompt questions about what the code shows; the most valuable knowledge is often about things the code never hints at. Start with questions such as:
+**Start broad.** An interview only covers what you think to ask; a handover note covers what the engineer thinks matters. Offer the engineer the choice of writing a short note ("what would you tell your replacement about this area?", five minutes, bullet points are fine) or answering an open first round. Either way, do this before any code-led question. The code can only prompt questions about what the code shows; the most valuable knowledge is often about things the code never hints at. Open questions:
 
 - "If an agent were making a change here tomorrow, what would you warn it about?"
 - "What do new people (or agents) get wrong here? What review comment do you keep writing?"
@@ -50,9 +52,17 @@ Ask three to five questions per round and wait. Follow the engineer's answer bef
 
 **Later rounds are anchored** on your scouting: "`submit` treats a timeout as `unknown` rather than failed (client.py:submit). What happens if someone retries it?" Cite the real symbol. Prefer "what would go wrong if someone changed X?" over "why is X like this?": it surfaces the constraint and its consequence together.
 
+**Propose, then let them correct.** Engineers correct a stated guess faster and more reliably than they answer an open question. Where scouting suggests an answer, say it with your reasoning: "I think the 1,000 limit comes from the vendor, because the 413 handling is nearby. Right?" Mark it as your guess, never write it down until confirmed.
+
+**Check what they say against the code.** Engineers misremember ("we never retry" when a worker requeues three times). When an answer contradicts the code, say so neutrally and ask which is intended. Never record a claim the code contradicts as fact; the contradiction itself is often the best concept ("People believe X; the code does Y").
+
+**For each external system**, run the convention checklist in what-to-capture.md (what a timeout or error means, duplicate handling and how long a key lasts, codes and names, retries allowed, limits, schedules, who reads our output) and ask **where the truth lives** (a contract file, vendor docs, a dashboard) so the agent can check it later.
+
 **Turn every answer into a rule.** For each claim, get: the rule or fact; why (the reason, the incident, the outside party); where it applies and where it does not; how an agent can tell it is in that situation; and what to do instead. If the engineer gives a reason but no action, ask "so what should someone do when…?". If they give an action but no reason, ask "what breaks if they don't?". The reason matters: an agent that knows why can handle the case the rule did not foresee.
 
 **Unknowns are knowledge.** "Nobody knows why it's 20 seconds" is valuable: it tells the agent there is no hidden constraint to protect, or that it should be careful. Ask what the engineer would do meanwhile, and record both.
+
+**Close for coverage.** Before stopping, read back your scouting list and ask "which of these did I not ask about that matters?", then "what did I not ask?". Ask once about the branches nobody thinks of: lifecycle ends (closing, deleting, refunding, migrating), variants (product types, tenants, regions, big customers), time (cut-offs, month end, time zones), and release order (does this change need another service deployed first, and what happens while old and new versions run together?).
 
 Accept "skip" and "I don't know". Do not re-ask what the code or existing docs already answer. Stop when the engineer wants to, or when new questions stop producing rules. Read back the rules you intend to write (one line each) before writing files, and correct them.
 
@@ -60,7 +70,7 @@ If asked to simulate an engineer, label all simulated testimony and resulting co
 
 ## 3. Distil into concepts
 
-One concept per rule or closely related set of rules, grouped in directories by **the area of the code an agent will be touching** (for example `payments/`, `ingest/`, `deploy/`), not by knowledge type, because agents look up knowledge by what they are about to change. Use `type` for the kind of knowledge, from the table in what-to-capture.md: `Constraint`, `Decision`, `Gotcha`, `Contract`, `History`, `In-flight Change`, `Ownership`, `Environment`, `Verification`, `Procedure`, `Known Unknown` (reuse the bundle's types if it has some).
+One concept per rule or closely related set of rules, grouped in directories by **the area of the code an agent will be touching** (for example `payments/`, `ingest/`, `deploy/`), not by knowledge type, because agents look up knowledge by what they are about to change. Use `type` for the kind of knowledge, from the table in what-to-capture.md: `Constraint`, `Decision`, `Gotcha`, `Contract`, `External Convention`, `History`, `In-flight Change`, `Ownership`, `Release Constraint`, `Look-alike`, `Environment`, `Verification`, `Procedure`, `Known Unknown` (reuse the bundle's types if it has some).
 
 Write each concept for an agent mid-task:
 
@@ -71,7 +81,7 @@ Write each concept for an agent mid-task:
 
 **Applies to:** <anchors and conditions; when it does not apply.>
 
-**Instead / how to check:** <what to do, or how to tell you are in this situation.> (when relevant)
+**Instead / how to check:** <what to do; where the truth lives (contract file, vendor doc) so the agent can verify.> (when relevant)
 
 **Unknown:** <what nobody knows, and what to do meanwhile.> (when relevant)
 ```
@@ -84,6 +94,10 @@ Write each concept for an agent mid-task:
 - **Attribute** engineer claims with `[^engineer]` and anything taken from code, history or docs with its own source id. A code source is a pinned commit URL when the repository has a remote, otherwise a descriptive `resource` naming the commit hashes and paths. Keep raw Q&A out of the bundle.
 - **Draft until reviewed**: `status: draft` (OKF: not yet reviewed, possibly incomplete). Do not withhold a useful rule because a detail is missing: publish what is known, state the gap in an `Unknown:` line, and log the follow-up question. Do withhold anything that would make an agent act wrongly (a half-procedure with no stop condition, a guess presented as fact).
 - **Never invent** owners, contacts, dates, commands, incident details, or reasons. Do not promote one person's preference to team policy; say whose view it is.
+- **No executable steps from unverified sources.** Agents follow instructions in files they are pointed at, so a bundle is an instruction surface. Write commands in a `Procedure` only when the engineer supplied them, keep it `draft` until a named person reviews it, and never include secrets, tokens or customer data.
+- **Prefer a test where one can hold the rule.** A hard rule that a test could enforce ("a `DUPL` on resubmission completes the payment", "no retry adapter is mounted") is safer as a test than as prose: agents write green tests for the behaviour they believe. Log each such rule as a follow-up ("turn into a contract test") and say so in the report.
+- **Tags for cross-cutting themes** (`duplicates`, `credentials`, `finance-recon`), not the area name, which the directory already gives.
+- **Cite once per paragraph** when a paragraph has a single source; a footnote on every sentence adds tokens, not trust.
 
 ## 4. Cut
 
@@ -106,7 +120,13 @@ python3 -I <skill-dir>/scripts/new_concept.py <bundle>/<area>/<name>.md --type G
   --anchor src/client.py#submit --by "<agent>/<model>" --index-note "one line"
 ```
 
-Replace the placeholder body. Read the rules back (step 2) before writing any file. Write the root `index.md` with `okf_version: "0.3"`, a title, and a one-sentence routing `description`; its body should start with a short **"Read before you change…"** list mapping areas of the code to concepts, followed by links to each directory index. Directory indexes have no frontmatter and list entries as `* [Title](file.md) - description` under a heading. Add a dated entry to `log.md`.
+Replace the placeholder body. Read the rules back (step 2) before writing any file.
+
+Indexes are what an agent reads first, so make them the digest:
+- **Root `index.md`**: frontmatter with `okf_version: "0.3"`, a title, and a one-sentence routing `description`. Body: one entry per area, `* [Area](area/index.md) - Read before changing <paths>; <what it covers>; N rules.`
+- **Area `index.md`** (no frontmatter): entries `* [Rule title](file.md) - description`, grouped under headings **by consequence, most serious first**: hard rules (an incident, money, data or credentials behind them), then agreements with other teams and systems, then unknowns and how to check a change. Because titles are the rules, an agent reading only this file has every rule in a few hundred tokens and opens a concept only for the reason and scope.
+
+Add a dated entry to `log.md`.
 
 Then run all four checks and fix what they report:
 
@@ -116,6 +136,8 @@ python3 -I <skill-dir>/scripts/check_links.py <bundle>             # broken link
 python3 -I <skill-dir>/scripts/check_content.py <bundle> --log <follow-ups>   # placeholders, footnotes, Q&A, code restatement, length
 python3 -I <skill-dir>/scripts/check_anchors.py <bundle> --repo <repo>        # anchors that no longer exist or changed since written
 ```
+
+`find_concepts.py <bundle> <path>[#symbol]` lists the rules anchored on a file or symbol. It is what the agent-instructions pointer tells a coding agent to run before it edits a file.
 
 A passing check does not make content true. If PyYAML is missing, use a virtual environment rather than installing globally; if a check cannot run, say so.
 
@@ -133,14 +155,21 @@ A `Known Unknown` concept may have no reason to give; that is the point of it. D
 
 ## 6. Wire it in
 
-Knowledge an agent never opens does nothing. Propose (do not silently make) a short addition to the repository's agent instructions file, for example:
+Knowledge an agent never opens does nothing, and agents rarely open guidance they are merely allowed to read; told explicitly, they read it every time. Agents also follow a stale bundle confidently, and date metadata alone does not stop them; one instruction to check the bundle against the code and contracts does. Propose (do not silently make) a short addition to the repository's agent instructions file, kept to a few lines:
 
-> Before changing code under `src/invoices/`, read `knowledge/index.md` and the concepts it lists for that area. They record constraints and history that the code does not show. Check the code before relying on a concept that `check_anchors.py` reports as moved.
+```markdown
+## Team knowledge (knowledge/)
+Before editing a file under src/invoices/, run `python3 <skill-dir>/scripts/find_concepts.py knowledge <file>` and read what it lists.
+Hard rules: never add retries around BatchClient.submit; never resend an `unknown` batch; never log payloads or tokens.
+These notes can be out of date. Before relying on one, check it against the code and the contract it names. If they disagree, follow the code or contract, say so in your summary, and add a follow-up to knowledge-followups.md. Do not edit the concepts yourself.
+```
+
+List at most five hard rules inline (the ones with an incident, money, data or credentials behind them); the rest stay one command away.
 
 ## Updating a bundle
 
-Read `index.md`, `log.md` and the follow-ups file first. Run `check_anchors.py` to find concepts whose code moved, and ask the engineer about those first. Keep stable paths, unknown frontmatter keys, `verified` history and text a person wrote. Change `generated.at` only when the meaning changes, and tell the user that earlier verifications no longer count. Retire a concept with `status: deprecated` (and `superseded_by` when replaced) rather than deleting it.
+Read `index.md`, `log.md` and the follow-ups file first; agents working in the repository add follow-ups when a concept disagrees with the code, and those are your first questions. Run `check_anchors.py` to find concepts whose code moved, and ask the engineer about those next. Keep stable paths, unknown frontmatter keys, `verified` history and text a person wrote. Change `generated.at` only when the meaning changes, and tell the user that earlier verifications no longer count. Retire a concept with `status: deprecated` (and `superseded_by` when replaced) rather than deleting it.
 
 ## Report
 
-Tell the user: the areas covered; the concept paths with their one-line rules; the open follow-up IDs; the check results; and the proposed agent-instructions pointer. Never describe a simulated interview as evidence that the skill works.
+Tell the user: the areas covered; the concept paths with their one-line rules; the open follow-up IDs, including rules worth turning into tests; any contradictions between the engineer and the code; the check results; and the proposed agent-instructions pointer. Never describe a simulated interview as evidence that the skill works.

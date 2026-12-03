@@ -115,6 +115,11 @@ with tempfile.TemporaryDirectory() as td:
     r = run(SC / "check_anchors.py", d, "--repo", REPO)
     check("check_anchors flags a missing symbol", r.returncode == 1 and "not found" in r.stdout)
 
+    r = run(SC / "find_concepts.py", EX, "src/invoices/client.py#__init__")
+    check("find_concepts narrows by symbol", r.returncode == 0 and "trust_env" in r.stdout and "chunking" not in r.stdout)
+    r = run(SC / "find_concepts.py", EX, "README.md")
+    check("find_concepts prints nothing for unrelated files", r.returncode == 0 and r.stdout == "")
+
     import hashlib
     pin = (ROOT / "skills/okf-interview/references/UPSTREAM-PIN.txt").read_text()
     check("validate.py still matches the recorded upstream hash", hashlib.sha256((SC / "validate.py").read_bytes()).hexdigest() in pin)

@@ -8,7 +8,7 @@ Based on [OKF v0.3 SPEC.md](https://github.com/open-knowledge-format/open-knowle
 - Use stable lowercase filenames. The concept ID is its bundle-relative path without `.md`.
 - Reserve `index.md` for navigation and `log.md` for history; they are not concepts.
 - Root `index.md`: frontmatter with `okf_version: "0.3"`, a title, a one-sentence `description` written for routing (what the bundle covers and when to use it, so an agent with several bundles can choose without reading them), and a license only if known. Preserve existing root metadata when regenerating the index.
-- Directory indexes: no frontmatter; one or more `#` headings, each followed by entries in the form `* [Title](file.md) - description`, copying the concept's `description`. `log.md`: no frontmatter; newest `## YYYY-MM-DD` entries first.
+- Directory indexes: no frontmatter; one or more `#` headings, each followed by entries in the form `* [Title](file.md) - description`, copying the concept's `description`. This skill groups area-index headings by consequence, most serious first. `log.md`: no frontmatter; newest `## YYYY-MM-DD` entries first.
 - A concept's frontmatter starts and ends with a line exactly `---`. Use a YAML mapping, no duplicate keys or custom tags. Body text is Markdown with GFM tables and footnotes.
 
 ## Minimal interview-derived concept

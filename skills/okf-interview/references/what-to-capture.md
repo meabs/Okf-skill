@@ -10,9 +10,12 @@ The test for every sentence: *would a capable agent with full read access to the
 | **Decision** | A choice between alternatives, with what was rejected and why. | The rejected option leaves no trace; an agent will often "improve" the code back into it. | "We tried an ORM here in 2023 and backed it out: N+1 queries on the report page." |
 | **Gotcha** | Something that looks wrong but is deliberate, or looks safe but is not. | The code invites the obvious fix. | "The double read of `balance` is deliberate: the first read warms a replica that lags." |
 | **Contract** | What a value, state or message *means* to people and systems outside: business meaning, guarantees, what downstream relies on. | Code shows shapes and names, not meaning or who depends on it. | "`accepted` means queued, not posted. Finance reconciles on the completion event." |
+| **External Convention** | How an external system behaves: what its timeout or error means, duplicate handling, codes and names, schedules. The highest-value kind (see evidence.md). | It lives in the other system, a contract or a wiki; tests with fakes encode whatever the author assumed. | "The scheme answers `DUPL` to a reference it has seen in the last 30 days; a timeout may mean it was accepted. Truth: `contracts/scheme/openapi.yaml`." |
 | **History** | An incident, outage, migration or customer case that explains current code. | Commit messages rarely carry the story or the lesson. | "The 3 s connect timeout dates from the 2024 DNS outage; longer timeouts piled up workers." |
 | **In-flight change** | What is being migrated, deprecated or replaced, and which side to build on. | Both paths are live in the code and look equally valid. | "`client_v1` is frozen; new callers use `client_v2`. v1 is removed after the Q3 cut-over." |
-| **Ownership** | Who must agree, review or be told; deploy order; coordination with other teams. | CODEOWNERS (if any) says who reviews, not who decides or who breaks. | "Changing the payload shape needs the partner team; they deploy on Thursdays only." |
+| **Ownership** | Who must agree, review or be told; coordination with other teams. | CODEOWNERS (if any) says who reviews, not who decides or who breaks. | "Changing the payload shape needs the partner team; they deploy on Thursdays only." |
+| **Release Constraint** | Deploy order, compatibility while old and new versions run together, migrations that must land first, rollback hazards. | Each change looks correct and passes CI on its own; the hazard is between services. | "Add the new field to the consumer and deploy it before the producer sends it; a rollback of the consumer must not drop rows it cannot read." |
+| **Look-alike** | Two classes, modules, endpoints or repositories with similar names, where only one is current or right for a task. | Search finds both; nothing says which. | "`PersistableOrder` in `model/` is current; the one in `legacy/` is kept for the v1 export only." |
 | **Environment** | How production differs from the repo: config values, flags, data volume and shape, real traffic, infrastructure. | Production config and data are not in the repository. | "The flag defaults off in code but is on for every production tenant except two." |
 | **Verification** | How to know a change is right: which tests are trusted, which are not, what to check by hand, what a reviewer looks for. | Green tests look the same whether they test anything or not. | "The integration tests mock the vendor; nothing tests a real timeout. Check staging logs." |
 | **Procedure** | Steps an agent or person must follow (release, migration, recovery) that are not scripted. | The steps live in people's heads or a wiki. | "To rotate the token: …, then restart the workers in order …" |
@@ -40,6 +43,18 @@ Use these before showing any code. They surface knowledge the code gives no hint
 - Is there anything in production (config, flags, data, traffic) that would surprise someone who has only read the code?
 - Which tests here do you trust, and which would pass even if the code were wrong?
 
+## External system checklist
+
+Ask for each external system or other team's service the code talks to. These facts decided whether changes were right in the experiments, and the code's tests could not catch them.
+
+- What does a timeout mean: not received, received, or unknown? What may be resent, under which identifier, and for how long is that identifier remembered?
+- Which error, status or reason codes matter, and what must we do for each (including "already done" codes such as a duplicate)?
+- Names and values defined by the other side: templates, enum values, event types, field meanings, units.
+- Limits: rate, size, quotas; what happens over them.
+- Schedules and cut-offs: batch windows, reconciliation times, settlement days.
+- Who reads what we produce (reports, events, exports), and what breaks for them if it changes.
+- Where the truth lives: a contract file in the repo, vendor documentation, a dashboard. Record it so the agent can verify.
+
 ## Anchored rounds (from your scouting)
 
 Cite the real path and symbol. Frame questions around consequences.
@@ -51,6 +66,15 @@ Cite the real path and symbol. Frame questions around consequences.
 - "This calls the billing service. What does billing rely on from us that is not in the API schema?"
 - "This test is skipped / mocks the interesting part. How do you check this path really works?"
 
+## Closing for coverage
+
+- Read back your scouting list: "Which of these did I not ask about that matters?"
+- "What did I not ask?"
+- Lifecycle ends: "What happens when one of these is closed, deleted, refunded, migrated, or left half-done?"
+- Variants: "Is anything different for a particular product type, tenant, region or large customer?"
+- Time: "Are there cut-offs, month-end or time-zone rules?"
+- Release: "Does a change here need anything deployed first elsewhere? What happens while old and new versions run together, and on rollback?"
+
 ## Follow-ups that turn an answer into a rule
 
 - **No action:** "So when someone is changing this, what should they do?"
@@ -59,6 +83,8 @@ Cite the real path and symbol. Frame questions around consequences.
 - **No signal:** "How would someone (or an agent) know they are in that situation?"
 - **Vague source:** "Is that a team decision, a contract, or your view?"
 - **"I don't know":** "Who would? Until we know, what would you do?"
+- **Contradicts the code:** "The code at `path#symbol` does Y. Is X the intent, or is the code right?"
+- **Your guess:** "I think X, because Y. Is that right?" (Engineers correct a stated guess faster than they answer an open question; never write the guess down unconfirmed.)
 
 ## When the knowledge is about failure (optional FMEA lens)
 

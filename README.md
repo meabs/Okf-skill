@@ -6,6 +6,9 @@ A coding agent can read every line of a repository. It cannot read the engineer'
 
 ## Why that test
 
+The rules are grounded in the author's agent experiments ([experiments](https://github.com/meabs/experiments), [OKFExperiment](https://github.com/meabs/OKFExperiment)); [references/evidence.md](skills/okf-interview/references/evidence.md) lists each finding and what the skill does about it.
+
+
 The [OKF experiments](https://github.com/meabs/OKFExperiment) measured this. Knowledge about a repository the agent could already read did not improve accuracy, cost up to 1.3 times the tokens, and when it was out of date the agent repeated it confidently. Knowledge the agent could not get any other way (another team's service, facts outside the workspace) moved pass rates from 3 of 20 to 18 of 20. So the skill writes down the second kind and points at the code for the first.
 
 ## What it captures
@@ -40,11 +43,11 @@ The skill uses the coding agent you already have. It does not require the upstre
 ## How it works
 
 1. **Scout** the code and git history for places where hidden knowledge lives: unexplained values, defensive code, two live implementations, reverts and hotfixes, boundaries with other teams.
-2. **Interview** in short rounds. Round one is open ("what would you warn an agent about?", "what has broken?"), because the most valuable knowledge is often about things the code never hints at. Later rounds are anchored on what scouting found.
+2. **Interview.** Start broad with a handover note or an open round ("what would you warn an agent about?", "what has broken?"), because an interview only covers what you think to ask. Then rounds anchored on what scouting found: propose an answer and let the engineer correct it, check what they say against the code, and run a checklist for each external system (what a timeout means, duplicates, codes, schedules, where the truth lives). Close with "what did I not ask?".
 3. **Distil** each answer into a rule with its reason, its scope and what to do instead. Unknowns become `Unknown:` lines with a safe default, not silence.
 4. **Cut** every sentence that restates the code.
 5. **Read back** the rules to the engineer, then write the bundle and run four checks: OKF conformance, links, content (including a warning for sentences that describe code) and anchors (has the code under each concept moved?).
-6. **Wire it in** by proposing a one-line pointer from `AGENTS.md` or `CLAUDE.md`, because knowledge an agent never opens does nothing.
+6. **Wire it in** by proposing a few lines for `AGENTS.md` or `CLAUDE.md`: run `find_concepts.py` on a file before editing it, the top hard rules inline, and an instruction to check a concept against the code and contracts before relying on it. Agents rarely open guidance they are not told to open, and they follow stale knowledge confidently unless told to verify.
 
 ## Reading a bundle afterwards
 
@@ -115,10 +118,11 @@ The example in `examples/invoice-import/after/` was produced by a fresh agent fo
 | Path | Purpose |
 | --- | --- |
 | [`skills/okf-interview/SKILL.md`](skills/okf-interview/SKILL.md) | Agent instructions and completeness policy |
-| [`skills/okf-interview/references/`](skills/okf-interview/references/) | What to capture and how to ask for it, OKF authoring guidance, upstream license |
+| [`skills/okf-interview/references/`](skills/okf-interview/references/) | What to capture and how to ask for it, the experiments behind the rules, OKF authoring guidance, upstream license |
 | [`skills/okf-interview/scripts/validate.py`](skills/okf-interview/scripts/validate.py) | Unmodified upstream OKF validator |
 | [`skills/okf-interview/scripts/check_links.py`](skills/okf-interview/scripts/check_links.py) | Navigation check: broken links, orphan concepts, missing indexes (standard library only) |
 | [`skills/okf-interview/scripts/check_content.py`](skills/okf-interview/scripts/check_content.py) | Content check: placeholders, footnote slips, raw dialogue, code restatement, length, missing reasons, unknown follow-up IDs (standard library only) |
+| [`skills/okf-interview/scripts/find_concepts.py`](skills/okf-interview/scripts/find_concepts.py) | Lists the rules anchored on a file or symbol, for an agent to run before it edits (standard library only) |
 | [`skills/okf-interview/scripts/check_anchors.py`](skills/okf-interview/scripts/check_anchors.py) | Drift check: anchored code that is gone or changed since the concept was written (standard library only) |
 | [`skills/okf-interview/scripts/new_concept.py`](skills/okf-interview/scripts/new_concept.py) | Scaffold a concept with correct frontmatter and footnotes |
 | [`examples/`](examples/) | Before/after output on one synthetic scenario, with interview evidence |
