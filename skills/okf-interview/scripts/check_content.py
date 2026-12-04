@@ -6,18 +6,29 @@ Errors (exit 1):
   - a footnote reference with no definition;
   - raw interview dialogue lines (Q:/A: style) in a concept body;
   - with --log FILE: a follow-up/review ID cited in a concept (F01, R01, K03, ...) that is not in the log;
+  - with --log FILE: a follow-up's question (a `Q:` line or the quoted Ask) copied into a concept: questions carry who
+    asked and how they phrased it and stay in the follow-ups file; a concept states the gap and cites the ID;
   - a generated.at that is in the future or not an RFC 3339 time (it must be the real time of the change, or
-    check_anchors.py misses code that moved after it).
+    check_anchors.py misses code that moved after it);
+  - a concept that cites no source (no footnote reference): a claim nobody can trace is a follow-up, not a rule;
+  - a stale_after that does not parse (OKF never treats it as fresh);
+  - a human verification that still looks current (not older than generated.at) although the title or body changed
+    since it was recorded with verify.py (x-okf-interview-verified-digest): the person never read this text.
 Warnings (printed, exit 0), each a prompt to cut or move text:
   - a sentence that looks like a description of what code does (the agent can read the code);
   - a concept body longer than --max-words (default 300) words;
   - a concept with no reason in it (no **Why:** and no because/so that/to avoid ...), except type Known Unknown;
   - interview-gap commentary outside an 'Unknown:' or 'Limit:' paragraph;
-  - a footnote definition that is never cited.
+  - a footnote definition that is never cited;
+  - a concept past its stale_after date (check it again against its source; stale means "check", not "false");
+  - a human verification recorded without verify.py's digest, so a later edit could not be detected;
+  - with --log FILE: an Unknown: paragraph that cites no follow-up ID (followups.py can then never tell when the gap
+    is answered), or a follow-up ID cited outside an Unknown: paragraph.
 Passing does not show the content is true, useful or complete.  Standard library only.
 Usage: python3 -I check_content.py <bundle-root> [--log knowledge-followups.md] [--max-words 300]
 """
 import datetime
+import hashlib
 import re
 import sys
 from pathlib import Path
@@ -32,6 +43,22 @@ CODE_VERB = r"(?:sets|returns|calls|passes|raises|catches|imports|defines|create
 RESTATE = re.compile(r"`[^`]+`(?:\s+\w+){0,3}\s+" + CODE_VERB + r"\b|\b(?:the|this) (?:function|method|class|module|handler|constructor)\b[^.]{0,80}\b" + CODE_VERB + r"\b", re.I)
 REASON = re.compile(r"\*\*Why:?\*\*|\bbecause\b|\bso that\b|\bto avoid\b|\bto prevent\b|\botherwise\b|\bafter (?:the|an?) \w+ (?:incident|outage)\b|\brequire[sd]?\b|\bcontract\b|\bagreed\b|\bdeliberate(?:ly)?\b|\bintentional(?:ly)?\b", re.I)
 RULE = re.compile(r"\b(?:never|must|do not|don't|only|always|avoid|keep|treat|use|ask|check|nobody knows)\b", re.I)
+
+
+def norm(text):
+    return " ".join(re.sub(r"[`*_\"'\u201c\u201d]", "", text).lower().split())
+
+
+UNKNOWN_PARA = re.compile(r"(?ms)^\*\*Unknown:?\*\*.*?(?=\n\s*\n|\Z)")
+
+
+def text_digest(raw, b):
+    """Same as verify.py: hash of the title and the body, ignoring trailing whitespace on lines."""
+    m = re.search(r"(?m)^title:[ \t]*(.+)$", raw.split("\n---", 1)[0])
+    t = m.group(1).strip() if m else ""
+    t = t[1:-1] if len(t) > 1 and t[0] == t[-1] and t[0] in "'\"" else t
+    text = "\n".join(line.rstrip() for line in b.strip().splitlines())
+    return hashlib.sha256(f"{t}\0{text}".encode()).hexdigest()[:16]
 
 
 def body(text):
@@ -67,7 +94,10 @@ def parse_time(value):
 def main(root, log, max_words):
     now = datetime.datetime.now(datetime.timezone.utc)
     errs, warns = [], []
-    ids = set(ID.findall(log.read_text(encoding="utf-8"))) if log else None
+    log_text = log.read_text(encoding="utf-8") if log else ""
+    ids = set(ID.findall(log_text)) if log else None
+    questions = [q.strip() for q in re.findall(r'(?m)^\s+\*\s+Q:\s*(.+)$', log_text) + re.findall(r'Ask[^:"\n]{0,40}:\s*"([^"]+)"', log_text)]
+    questions = [norm(q) for q in questions if len(q) >= 40]
     for md in sorted(root.rglob("*.md")):
         if md.name in ("index.md", "log.md") or any(p.startswith(".") for p in md.relative_to(root).parts):
             continue
@@ -83,10 +113,30 @@ def main(root, log, max_words):
                 errs.append(f"{rel}: generated.at {at!r} is not an RFC 3339 time")
             elif t > now + datetime.timedelta(minutes=10):
                 errs.append(f"{rel}: generated.at {at} is in the future; set it to the real time of the change (date -u +%Y-%m-%dT%H:%M:%SZ)")
+        fm = raw.split("\n---", 1)[0]
+        st = re.search(r"(?m)^stale_after:[ \t]*['\"]?([^'\"\n]*)", fm)
+        if st and st.group(1).strip() not in ("", "null", "~"):
+            t = parse_time(st.group(1).strip())
+            if t is None:
+                errs.append(f"{rel}: stale_after {st.group(1).strip()!r} is not an RFC 3339 time or date; OKF treats it as stale")
+            elif t <= now:
+                warns.append(f"{rel}: stale since {st.group(1).strip()}; check it again against its source, then update the text or move stale_after")
+        gen = parse_time(at) if at else None
+        human = [parse_time(v) for v in re.findall(r"by:\s*['\"]?human:[^,'\"}\n]+['\"]?\s*,\s*at:\s*['\"]?([^'\"}\n,]+)", fm)]
+        current = [t for t in human if t and (gen is None or t >= gen)]
+        dg = re.search(r"(?m)^x-okf-interview-verified-digest:[ \t]*(\S+)", fm)
+        if current and dg and dg.group(1).strip("'\"") != text_digest(raw, b):
+            errs.append(f"{rel}: text changed after its human verification, but generated.at was not moved; the person never read this text "
+                        "(set generated.at to now and tell the user earlier verifications no longer count, or restore the text)")
+        elif current and not dg:
+            warns.append(f"{rel}: human verification has no x-okf-interview-verified-digest; record it with verify.py so a later edit is caught")
         prose = re.sub(r"```.*?```", "", b, flags=re.S)
         if PLACEHOLDER.search(prose):
             errs.append(f"{rel}: placeholder or TODO marker left in body")
         refs = set(re.findall(r"\[\^([^\]]+)\](?!:)", prose))
+        if not refs:
+            errs.append(f"{rel}: cites no source; every rule needs one (interview, incident, PR, code or document), "
+                        "so write it as a follow-up question instead until someone can say where it comes from")
         defs = set(re.findall(r"^\[\^([^\]]+)\]:\s*\S", prose, flags=re.M))
         for r in sorted(refs - defs):
             errs.append(f"{rel}: footnote [^{r}] is used but not defined")
@@ -99,6 +149,18 @@ def main(root, log, max_words):
                 for i in ID.findall(m.group(1).upper()):
                     if i not in ids:
                         errs.append(f"{rel}: cites follow-up {i}, not found in {log.name}")
+        if ids is not None:
+            flat = norm(prose)
+            for q in questions:
+                if q in flat:
+                    errs.append(f"{rel}: copies a follow-up question (\"{q[:60]}...\"); keep questions in {log.name} and cite the ID in the Unknown: line")
+            unknowns = UNKNOWN_PARA.findall(prose)
+            for u in unknowns:
+                if not ITEM.search(u):
+                    warns.append(f"{rel}: Unknown: line cites no follow-up ID; log the question in {log.name} and end the line with (follow-up Fnn)")
+            outside = UNKNOWN_PARA.sub("", prose)
+            for m in ITEM.finditer(outside):
+                warns.append(f"{rel}: follow-up {m.group(1)} cited outside the Unknown: line; move the gap there, so the item can settle when it is answered")
         words = len(re.findall(r"\w+", re.sub(r"(?m)^\[\^[^\]]+\]:.*$", "", prose)))
         if words > max_words:
             warns.append(f"{rel}: {words} words; concepts over {max_words} usually hold two rules or describe code (split or cut)")
