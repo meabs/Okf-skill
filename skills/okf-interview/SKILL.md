@@ -182,7 +182,7 @@ Two optional ways to put a rule where the agent already looks, proposed to the u
 
 ## Updating a bundle
 
-Read `index.md`, `log.md` and the follow-ups file first; agents working in the repository add follow-ups when a concept disagrees with the code, and those are your first questions. Run `check_anchors.py` to find concepts whose code moved, and ask the engineer about those next. Keep stable paths, unknown frontmatter keys, `verified` history and text a person wrote. Change `generated.at` only when the meaning changes, and tell the user that earlier verifications no longer count. Retire a concept with `status: deprecated` (and `superseded_by` when replaced) rather than deleting it.
+Read `index.md`, `log.md` and the follow-ups file first; agents working in the repository add follow-ups when a concept disagrees with the code, and AgentFrictionLoop's `review.py okf-followups` appends entries from agents' friction notes (they end `Source: friction notes fbl:...`); those are your first questions. Run `check_anchors.py` to find concepts whose code moved, and ask the engineer about those next. Keep stable paths, unknown frontmatter keys, `verified` history and text a person wrote. Change `generated.at` only when the meaning changes, set it to the real time from `date -u +%Y-%m-%dT%H:%M:%SZ` (never a typed or rounded time: a later one hides code changes from `check_anchors.py`), and tell the user that earlier verifications no longer count. Retire a concept with `status: deprecated` (and `superseded_by` when replaced) rather than deleting it.
 
 ## Report
 

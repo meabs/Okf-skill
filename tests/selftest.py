@@ -3,6 +3,7 @@
 Usage: python3 -I tests/selftest.py"""
 import shutil
 import subprocess
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -104,6 +105,14 @@ with tempfile.TemporaryDirectory() as td:
     f.write_text(t2[:t2.index("**Why:**")] + "\n[^engineer]: Engineer interview\n")
     check("check_content warns when no reason is given", "no reason given" in run(SC / "check_content.py", d).stdout)
 
+    d = fresh(tmp, "future")
+    f = d / "invoices/no-chunking-here.md"
+    t2 = f.read_text()
+    old_at = re.search(r'(?m)^  at: "([^"]+)"', t2).group(1)
+    f.write_text(t2.replace(old_at, "2999-01-01T09:00:00+00:00", 1))
+    r = run(SC / "check_content.py", d)
+    check("check_content rejects a generated.at in the future", r.returncode == 1 and "in the future" in r.stdout)
+
     d = fresh(tmp, "anchors")
     f = d / "invoices/no-chunking-here.md"
     sub(f, "src/invoices/client.py", "src/invoices/gone.py")
@@ -117,6 +126,20 @@ with tempfile.TemporaryDirectory() as td:
 
     r = run(SC / "find_concepts.py", EX, "src/invoices/client.py#__init__")
     check("find_concepts narrows by symbol", r.returncode == 0 and "trust_env" in r.stdout and "chunking" not in r.stdout)
+    d = fresh(tmp, "blocklist")
+    f = d / "invoices/no-chunking-here.md"
+    t2 = f.read_text()
+    line = next(l for l in t2.splitlines() if l.startswith("x-okf-interview-anchors:"))
+    items = [x.strip().strip("'\"") for x in line.split(":", 1)[1].strip().strip("[]").split(",")]
+    f.write_text(t2.replace(line, "x-okf-interview-anchors:\n" + "\n".join(f"  - {x}" for x in items + ["src/invoices/client.py"])))
+    r = run(SC / "check_anchors.py", d, "--repo", REPO)
+    check("check_anchors reads a YAML block list of anchors", "error: invoices/no-chunking-here" not in r.stdout)
+    d = fresh(tmp, "blocklist2")
+    f = d / "invoices/no-chunking-here.md"
+    f.write_text(f.read_text().replace(line, "x-okf-interview-anchors:\n  - src/invoices/batching.py\n  - src/invoices/client.py"))
+    r = run(SC / "find_concepts.py", d, "src/invoices/batching.py")
+    check("find_concepts keeps the first item of a block list", "chunking" in r.stdout)
+
     r = run(SC / "find_concepts.py", EX, "README.md")
     check("find_concepts prints nothing for unrelated files", r.returncode == 0 and r.stdout == "")
 

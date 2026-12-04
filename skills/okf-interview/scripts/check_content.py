@@ -5,7 +5,9 @@ Errors (exit 1):
   - leftover scaffold placeholders or TODO/TBD/FIXME markers;
   - a footnote reference with no definition;
   - raw interview dialogue lines (Q:/A: style) in a concept body;
-  - with --log FILE: a follow-up/review ID cited in a concept (F01, R01, K03, ...) that is not in the log.
+  - with --log FILE: a follow-up/review ID cited in a concept (F01, R01, K03, ...) that is not in the log;
+  - a generated.at that is in the future or not an RFC 3339 time (it must be the real time of the change, or
+    check_anchors.py misses code that moved after it).
 Warnings (printed, exit 0), each a prompt to cut or move text:
   - a sentence that looks like a description of what code does (the agent can read the code);
   - a concept body longer than --max-words (default 300) words;
@@ -15,6 +17,7 @@ Warnings (printed, exit 0), each a prompt to cut or move text:
 Passing does not show the content is true, useful or complete.  Standard library only.
 Usage: python3 -I check_content.py <bundle-root> [--log knowledge-followups.md] [--max-words 300]
 """
+import datetime
 import re
 import sys
 from pathlib import Path
@@ -45,7 +48,24 @@ def sentences(text):
             yield s
 
 
+def generated_at(raw):
+    fm = raw.split("\n---", 1)[0]
+    m = re.search(r"(?m)^\s+at:\s*['\"]?([^'\"\n]+)", fm.split("generated:", 1)[1]) if "generated:" in fm else None
+    if not m:
+        m = re.search(r"generated:\s*\{[^}]*\bat:\s*['\"]?([^'\",}]+)", fm)
+    return m.group(1).strip() if m else None
+
+
+def parse_time(value):
+    try:
+        t = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=datetime.timezone.utc)
+
+
 def main(root, log, max_words):
+    now = datetime.datetime.now(datetime.timezone.utc)
     errs, warns = [], []
     ids = set(ID.findall(log.read_text(encoding="utf-8"))) if log else None
     for md in sorted(root.rglob("*.md")):
@@ -56,6 +76,13 @@ def main(root, log, max_words):
         if not raw.startswith("---\n"):
             continue
         b = body(raw)
+        at = generated_at(raw)
+        if at is not None:
+            t = parse_time(at)
+            if t is None:
+                errs.append(f"{rel}: generated.at {at!r} is not an RFC 3339 time")
+            elif t > now + datetime.timedelta(minutes=10):
+                errs.append(f"{rel}: generated.at {at} is in the future; set it to the real time of the change (date -u +%Y-%m-%dT%H:%M:%SZ)")
         prose = re.sub(r"```.*?```", "", b, flags=re.S)
         if PLACEHOLDER.search(prose):
             errs.append(f"{rel}: placeholder or TODO marker left in body")
