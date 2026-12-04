@@ -125,6 +125,7 @@ The example in `examples/invoice-import/after/` was produced by a fresh agent fo
 | [`skills/okf-interview/scripts/find_concepts.py`](skills/okf-interview/scripts/find_concepts.py) | Lists the rules anchored on a file or symbol, for an agent to run before it edits (standard library only) |
 | [`skills/okf-interview/scripts/followups.py`](skills/okf-interview/scripts/followups.py) | Follow-up state worked out on read: open, to-judge, to-confirm or settled, from the questions and the bundle as it is now; records judgements pinned to the concept's text (standard library only) |
 | [`skills/okf-interview/scripts/verify.py`](skills/okf-interview/scripts/verify.py) | Records a named person's `human:<id>` verification, pinned to a hash of the text so a later silent edit fails `check_content.py` (standard library only) |
+| [`skills/okf-interview/scripts/rule_tests.py`](skills/okf-interview/scripts/rule_tests.py) | Writes a skipped pytest stub for each rule flagged with `Test:`, so hard rules move from prose into tests; `--check` lists the stubs still unwritten (standard library only) |
 | [`skills/okf-interview/scripts/check_anchors.py`](skills/okf-interview/scripts/check_anchors.py) | Drift check: anchored code that is gone or changed since the concept was written (standard library only) |
 | [`skills/okf-interview/scripts/new_concept.py`](skills/okf-interview/scripts/new_concept.py) | Scaffold a concept with correct frontmatter and footnotes |
 | [`examples/`](examples/) | Before/after output on one synthetic scenario, with interview evidence |

@@ -236,5 +236,15 @@ with tempfile.TemporaryDirectory() as td:
     check("followups add numbers gaps and they are checkable", r1.stdout.strip() == "added F01" and r2.stdout.strip() == "added F02"
           and st["F02"]["hard_rule"] and st["F01"]["questions"][0]["question"].startswith("Is a 409"))
 
+    # rule_tests.py: test candidates become skipped stubs; rerunning adds nothing; --check reports stubs.
+    E2 = ROOT / "examples/invoice-import/after-run2"
+    out = tmp / "rt" / "test_knowledge_rules.py"
+    r = run(SC / "rule_tests.py", E2 / "knowledge-followups.md", "--bundle", E2 / "knowledge", "--out", out)
+    text = out.read_text() if out.exists() else ""
+    check("rule_tests writes one skipped stub per test candidate", r.returncode == 0 and text.count("@pytest.mark.skip") == 4 and "Rule: Never add any retry" in text)
+    check("rule_tests is idempotent", "no new stubs" in run(SC / "rule_tests.py", E2 / "knowledge-followups.md", "--bundle", E2 / "knowledge", "--out", out).stdout)
+    check("rule_tests stubs compile", subprocess.run([sys.executable, "-m", "py_compile", str(out)]).returncode == 0)
+    check("rule_tests --check counts stubs", "0 written, 4 still stubs" in run(SC / "rule_tests.py", E2 / "knowledge-followups.md", "--bundle", E2 / "knowledge", "--out", out, "--check").stdout)
+
 print(f"\n{len(fails)} failure(s)")
 sys.exit(1 if fails else 0)
