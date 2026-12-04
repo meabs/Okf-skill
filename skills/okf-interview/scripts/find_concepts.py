@@ -17,7 +17,7 @@ FM = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 
 
 def scalar(fm, key):
-    m = re.search(rf"(?m)^{key}:\s*(.+)$", fm)
+    m = re.search(rf"(?m)^{key}:[ \t]*(.+)$", fm)
     if not m:
         return ""
     v = m.group(1).strip()
@@ -27,13 +27,13 @@ def scalar(fm, key):
 
 
 def anchors(fm):
-    m = re.search(r"(?m)^x-okf-interview-anchors:\s*(.*)$", fm)
+    m = re.search(r"(?m)^x-okf-interview-anchors:[ \t]*(.*)$", fm)
     if not m:
         return []
     v = m.group(1).strip()
     if v.startswith("["):
         return [x.strip().strip("'\"") for x in v.strip("[]").split(",") if x.strip()]
-    return [lm.group(1).strip().strip("'\"") for lm in re.finditer(r"(?m)^\s+-\s+(.*)$", re.split(r"\n(?=\S)", fm[m.end():], 1)[0])]
+    return [lm.group(1).strip().strip("'\"") for lm in re.finditer(r"(?m)^\s+-\s+(.*)$", re.split(r"\n(?=\S)", fm[m.end():], maxsplit=1)[0])]
 
 
 def matches(anchor, query):

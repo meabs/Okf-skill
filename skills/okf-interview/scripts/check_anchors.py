@@ -21,7 +21,7 @@ FM = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 
 
 def field(fm, key):
-    m = re.search(rf"(?m)^{re.escape(key)}:\s*(.*)$", fm)
+    m = re.search(rf"(?m)^{re.escape(key)}:[ \t]*(.*)$", fm)
     if not m:
         return None
     v = m.group(1).strip()

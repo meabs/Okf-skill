@@ -117,6 +117,20 @@ with tempfile.TemporaryDirectory() as td:
 
     r = run(SC / "find_concepts.py", EX, "src/invoices/client.py#__init__")
     check("find_concepts narrows by symbol", r.returncode == 0 and "trust_env" in r.stdout and "chunking" not in r.stdout)
+    d = fresh(tmp, "blocklist")
+    f = d / "invoices/no-chunking-here.md"
+    t2 = f.read_text()
+    line = next(l for l in t2.splitlines() if l.startswith("x-okf-interview-anchors:"))
+    items = [x.strip().strip("'\"") for x in line.split(":", 1)[1].strip().strip("[]").split(",")]
+    f.write_text(t2.replace(line, "x-okf-interview-anchors:\n" + "\n".join(f"  - {x}" for x in items + ["src/invoices/client.py"])))
+    r = run(SC / "check_anchors.py", d, "--repo", REPO)
+    check("check_anchors reads a YAML block list of anchors", "error: invoices/no-chunking-here" not in r.stdout)
+    d = fresh(tmp, "blocklist2")
+    f = d / "invoices/no-chunking-here.md"
+    f.write_text(f.read_text().replace(line, "x-okf-interview-anchors:\n  - src/invoices/batching.py\n  - src/invoices/client.py"))
+    r = run(SC / "find_concepts.py", d, "src/invoices/batching.py")
+    check("find_concepts keeps the first item of a block list", "chunking" in r.stdout)
+
     r = run(SC / "find_concepts.py", EX, "README.md")
     check("find_concepts prints nothing for unrelated files", r.returncode == 0 and r.stdout == "")
 
