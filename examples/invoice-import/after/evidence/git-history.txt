@@ -1,0 +1,62 @@
+commit 1b15f8a  2026-03-18  Revert retries on submit (INC-0412 duplicate invoices)
+
+diff --git a/src/invoices/client.py b/src/invoices/client.py
+index 3ab08a6..ccf712d 100644
+--- a/src/invoices/client.py
++++ b/src/invoices/client.py
+@@ -1,8 +1,6 @@
+ """Synthetic caller of Requests for an interview-skill test; not production code."""
+ 
+ import requests
+-from requests.adapters import HTTPAdapter
+-from urllib3.util.retry import Retry
+ 
+ 
+ class BatchClient:
+@@ -11,8 +9,6 @@ class BatchClient:
+         self.session = requests.Session()
+         self.session.trust_env = False
+         self.session.headers["Authorization"] = f"Bearer {token}"
+-        retry = Retry(total=3, backoff_factor=1, allowed_methods=None, status_forcelist=[502, 503, 504])
+-        self.session.mount("https://", HTTPAdapter(max_retries=retry))
+ 
+     def submit(self, batch):
+         try:
+commit 62e0b3f  2026-02-10  Add BatchClient with retries for flaky partner gateway
+
+diff --git a/src/invoices/client.py b/src/invoices/client.py
+new file mode 100644
+index 0000000..3ab08a6
+--- /dev/null
++++ b/src/invoices/client.py
+@@ -0,0 +1,30 @@
++"""Synthetic caller of Requests for an interview-skill test; not production code."""
++
++import requests
++from requests.adapters import HTTPAdapter
++from urllib3.util.retry import Retry
++
++
++class BatchClient:
++    def __init__(self, base_url, token):
++        self.base_url = base_url.rstrip("/")
++        self.session = requests.Session()
++        self.session.trust_env = False
++        self.session.headers["Authorization"] = f"Bearer {token}"
++        retry = Retry(total=3, backoff_factor=1, allowed_methods=None, status_forcelist=[502, 503, 504])
++        self.session.mount("https://", HTTPAdapter(max_retries=retry))
++
++    def submit(self, batch):
++        try:
++            response = self.session.post(
++                f"{self.base_url}/batches",
++                json=batch,
++                allow_redirects=False,
++                timeout=(3, 20),
++            )
++        except requests.Timeout:
++            return {"state": "unknown"}
++        if response.is_redirect:
++            return {"state": "endpoint_changed"}
++        response.raise_for_status()
++        return {"state": "accepted", "receipt": response.json()}

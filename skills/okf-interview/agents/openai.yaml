@@ -1,4 +1,4 @@
 interface:
   display_name: "OKF Engineer Interview"
-  short_description: "Analyse code and capture complete engineering knowledge"
-  default_prompt: "Use $okf-interview to analyse this codebase first, interview me about what remains unclear, create complete OKF answers, and keep clarification requests in a separate review log."
+  short_description: "Capture what a coding agent cannot learn from the code"
+  default_prompt: "Use $okf-interview to scout this codebase and its history, interview me about what an agent could not work out from the code (intent, constraints, history, gotchas, ownership, unknowns), and write it as an OKF bundle agents read before changing the code."
