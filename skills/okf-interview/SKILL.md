@@ -98,11 +98,13 @@ Write each concept for an agent mid-task:
 - **Short**: usually 60 to 200 words. If it is longer, it is probably two concepts or contains code description.
 - **Code appears only as an anchor**: a path, a symbol, a value the rule is about. Never a paraphrase of what a function does, and never a description of library internals the agent can read.
 - **Frontmatter anchors**: list the code each concept is about in `x-okf-interview-anchors` (`path` or `path#symbol`) so `check_anchors.py` can tell when the code under the knowledge moved.
+- **No source, no rule.** Every concept cites at least one source: the interview, an incident, a PR, a commit, a contract or a document. A statement nobody can trace to one (your inference from the code, a half-remembered "I think the vendor said") is a follow-up question, not a rule; `check_content.py` fails a concept that cites nothing.
 - **Attribute** engineer claims with `[^engineer]` and anything taken from code, history or docs with its own source id. A code source is a pinned commit URL when the repository has a remote, otherwise a descriptive `resource` naming the commit hashes and paths. Keep raw Q&A out of the bundle.
 - **Draft until reviewed**: `status: draft` (OKF: not yet reviewed, possibly incomplete). Do not withhold a useful rule because a detail is missing: publish what is known, state the gap in an `Unknown:` line, and log the follow-up question. Do withhold anything that would make an agent act wrongly (a half-procedure with no stop condition, a guess presented as fact).
 - **Never invent** owners, contacts, dates, commands, incident details, or reasons. Do not promote one person's preference to team policy; say whose view it is.
 - **No executable steps from unverified sources.** Agents follow instructions in files they are pointed at, so a bundle is an instruction surface. Write commands in a `Procedure` only when the engineer supplied them, keep it `draft` until a named person reviews it, and never include secrets, tokens or customer data.
 - **Put each rule in its strongest home.** In order of strength: the code's structure or types make the mistake impossible; a test or lint rule fails when it is broken; a rule in the bundle is read sometimes and followed usually; human review is the last resort. The bundle is for what cannot be in code yet. For each hard rule a test or lint could enforce ("a `DUPL` on resubmission completes the payment", "no retry adapter is mounted"), log a follow-up to turn it into one, and say so in the report: agents write green tests for the behaviour they believe, so prose alone is the weakest guard.
+- **`stale_after` only for facts with a known clock**: a vendor guide with a published next version, a deploy freeze that ends, a rate file finance replaces monthly, a contract that renews. Ask "when will this stop being true, or when should someone check it again?" and set it (`new_concept.py --stale-after 2027-03-31`) only when the engineer or the source gives a date; never guess one. `find_concepts.py` then marks the concept `[stale since …]` for the agent, and `check_content.py` warns.
 - **Tags for cross-cutting themes** (`duplicates`, `credentials`, `finance-recon`), not the area name, which the directory already gives.
 - **Cite once per paragraph** when a paragraph has a single source; a footnote on every sentence adds tokens, not trust.
 
@@ -183,7 +185,13 @@ A judgement is stored with a hash of the question and the concept's text. When e
 
 A `Known Unknown` concept may have no reason to give; that is the point of it. Do not invent one; `check_content.py` does not ask for **Why:** on that type.
 
-**Verification.** Engineer answers do not verify the written concept; record a `verified` event only when a named person has reviewed the final text and asks you to record it with their `human:<id>`.
+**Verification.** Engineer answers do not verify the written concept. Only a named person who has read the final text can, and only they can ask you to record it, with their own `human:<id>` (never inferred from a login or git config):
+
+```sh
+python3 -I <skill-dir>/scripts/verify.py <bundle>/<area>/<file>.md --by human:<id>
+```
+
+It adds a `verified` event and pins it to a hash of the title and body. OKF counts a verification while it is not older than `generated.at`, which relies on every editor moving `generated.at` when the meaning changes; `check_content.py` fails a concept whose text changed after its verification when `generated.at` was not moved, so a silent edit cannot keep a stale "human-reviewed". `find_concepts.py` marks concepts with no current human verification `[unverified]`, so the agent knows which rules a person has signed off.
 
 ## 6. Wire it in
 
@@ -193,10 +201,11 @@ Knowledge an agent never opens does nothing, and agents rarely open guidance the
 ## Team knowledge (knowledge/)
 Before editing a file under src/invoices/, run `python3 scripts/find_concepts.py knowledge <file>` and read what it lists.
 Hard rules: never add retries around BatchClient.submit; never resend an `unknown` batch; never log payloads or tokens.
-These notes can be out of date. Before relying on one, check it against the code and the contract it names. If they disagree, follow the code or contract, say so in your summary, and add a follow-up to knowledge-followups.md. Do not edit the concepts yourself.
+These notes can be out of date; [stale] and [unverified] ones especially. Before relying on one, check it against the code and the contract it names. If they disagree, follow the code or contract, and say so in your summary. Do not edit the concepts yourself.
+When you finish, end your summary with "Gaps:": what you needed that the notes did not cover and you had to decide yourself. Add each with `python3 scripts/followups.py add knowledge-followups.md --anchor <path#symbol> --q "<the question>"`.
 ```
 
-Point at a path that exists in the repository: propose copying `find_concepts.py` (standard library only) to the repository's `scripts/` folder, since a coding agent will not have this skill installed. List at most five hard rules inline (the ones with an incident, money, data or credentials behind them); the rest stay one command away.
+Point at paths that exist in the repository: propose copying `find_concepts.py` and `followups.py` (standard library only) to the repository's `scripts/` folder, since a coding agent will not have this skill installed. The "Gaps:" line is how the bundle learns what it is missing from the work that uses it: each gap becomes a follow-up with its question, and settles by itself once a later interview writes a concept that answers it. If the repository runs AgentFrictionLoop, its `task-context` notes carry the same signal through `review.py okf-followups`; the same gap can then arrive twice, so merge duplicates when you rewrite the questions before an interview. List at most five hard rules inline (the ones with an incident, money, data or credentials behind them); the rest stay one command away.
 
 Two optional ways to put a rule where the agent already looks, proposed to the user, not made:
 - **A one-line comment at the anchor** for each hard rule, for example `# No retries here: see knowledge/invoices/never-retry-submit.md (INC-0412).` An agent always reads the code it edits, so this is the one pointer it cannot miss. Keep it to the rule and the link, so it cannot drift far from the concept, and anchor the concept on that line.

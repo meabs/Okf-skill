@@ -34,6 +34,8 @@ Commands:
   judge   <followups> --bundle <dir> <ID> --concept <path> --verdict answers|does-not-answer --by agent:<model> [--q N]
   confirm <followups> --bundle <dir> <ID> --by human:<id> [--q N]
   assign  <followups> <ID> --to "<role or name>"
+  add     <followups> --anchor <path#symbol> --q "<question>" [--why "<one line>"] [--hard-rule]
+          for an agent that hit a gap while using the bundle: appends the next F-number, open
   baseline <followups> --bundle <dir> --by <agent or process>
            right after writing a bundle: record that every current candidate does not answer the open items
            (true by construction, since they were logged because the bundle did not answer them), so later reads
@@ -270,9 +272,14 @@ def main(argv=None):
     jd = sub.add_parser("judge")
     cf = sub.add_parser("confirm")
     asg = sub.add_parser("assign")
+    ad = sub.add_parser("add")
+    ad.add_argument("--anchor", required=True)
+    ad.add_argument("--q", action="append", required=True)
+    ad.add_argument("--why", default="an agent using the bundle found it did not cover this")
+    ad.add_argument("--hard-rule", action="store_true")
     bl = sub.add_parser("baseline")
     bl.add_argument("--by", required=True)
-    for s in (st, jd, cf, asg, bl):
+    for s in (st, jd, cf, asg, bl, ad):
         s.add_argument("followups", type=Path)
     for s in (st, jd, cf, bl):
         s.add_argument("--bundle", type=Path, required=True)
@@ -288,6 +295,18 @@ def main(argv=None):
     asg.add_argument("--to", required=True)
     a = p.parse_args(argv)
 
+    if a.cmd == "add":
+        if not a.followups.exists():
+            a.followups.write_text("# Knowledge follow-ups\n\n", encoding="utf-8")
+        lines, items = parse(a.followups)
+        n = max((int(it["id"][1:]) for it in items), default=0) + 1
+        new = [f"* **F{n:02d}** - `{a.anchor}`. Why it matters: {' '.join(a.why.split())}. Ask: \"{' '.join(a.q[0].split())}\" Concept: none yet."]
+        new += [f"  * Q: {' '.join(q.split())}" for q in a.q] + (["  * Hard rule: yes"] if a.hard_rule else [])
+        while lines and not lines[-1].strip():
+            lines.pop()
+        a.followups.write_text("\n".join(lines + new) + "\n", encoding="utf-8")
+        print(f"added F{n:02d}")
+        return 0
     lines, items = parse(a.followups)
     if a.cmd == "assign":
         it = find_item(items, a.id)

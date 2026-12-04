@@ -9,7 +9,7 @@ Usage:
   python3 -I new_concept.py <bundle-root>/<dir>/<name>.md --type Decision --title "..." --description "..." \
       --interview "Interview with <role> about <scope> on 2026-01-01; no recording retained" \
       --anchor src/x.py#symbol [--anchor ...] [--code "https://github.com/o/r/blob/<sha>/src/x.py"] \
-      --by "<agent>/<model>" [--synthetic] [--tag t ...] [--index-note "one line"]
+      --by "<agent>/<model>" [--synthetic] [--tag t ...] [--index-note "one line"] [--stale-after 2027-03-31]
 """
 import argparse
 import datetime
@@ -33,6 +33,7 @@ def main():
     a.add_argument("--by", required=True, help="real producer, e.g. 'process:okf-interview-author'")
     a.add_argument("--tag", action="append", default=[])
     a.add_argument("--synthetic", action="store_true", help="label as synthetic scenario knowledge")
+    a.add_argument("--stale-after", help="only when a source has a known review or refresh date (a vendor guide's next version, a freeze calendar); never guessed")
     a.add_argument("--force", action="store_true")
     a.add_argument("--index-note", help="also append a link to the directory index.md with this one-line description")
     a = a.parse_args()
@@ -46,6 +47,12 @@ def main():
     if a.tag:
         fm.append("tags: [" + ", ".join(a.tag) + "]")
     fm += ["status: draft"]
+    if a.stale_after:
+        try:
+            datetime.datetime.fromisoformat(a.stale_after.replace("Z", "+00:00"))
+        except ValueError:
+            sys.exit("--stale-after must be an RFC 3339 date or date-time, e.g. 2027-03-31")
+        fm.append(f"stale_after: {q(a.stale_after)}")
     if a.anchor:
         fm.append("x-okf-interview-anchors: [" + ", ".join(q(x) for x in a.anchor) + "]")
     if a.synthetic:

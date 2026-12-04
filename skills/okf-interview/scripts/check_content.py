@@ -9,19 +9,26 @@ Errors (exit 1):
   - with --log FILE: a follow-up's question (a `Q:` line or the quoted Ask) copied into a concept: questions carry who
     asked and how they phrased it and stay in the follow-ups file; a concept states the gap and cites the ID;
   - a generated.at that is in the future or not an RFC 3339 time (it must be the real time of the change, or
-    check_anchors.py misses code that moved after it).
+    check_anchors.py misses code that moved after it);
+  - a concept that cites no source (no footnote reference): a claim nobody can trace is a follow-up, not a rule;
+  - a stale_after that does not parse (OKF never treats it as fresh);
+  - a human verification that still looks current (not older than generated.at) although the title or body changed
+    since it was recorded with verify.py (x-okf-interview-verified-digest): the person never read this text.
 Warnings (printed, exit 0), each a prompt to cut or move text:
   - a sentence that looks like a description of what code does (the agent can read the code);
   - a concept body longer than --max-words (default 300) words;
   - a concept with no reason in it (no **Why:** and no because/so that/to avoid ...), except type Known Unknown;
   - interview-gap commentary outside an 'Unknown:' or 'Limit:' paragraph;
   - a footnote definition that is never cited;
+  - a concept past its stale_after date (check it again against its source; stale means "check", not "false");
+  - a human verification recorded without verify.py's digest, so a later edit could not be detected;
   - with --log FILE: an Unknown: paragraph that cites no follow-up ID (followups.py can then never tell when the gap
     is answered), or a follow-up ID cited outside an Unknown: paragraph.
 Passing does not show the content is true, useful or complete.  Standard library only.
 Usage: python3 -I check_content.py <bundle-root> [--log knowledge-followups.md] [--max-words 300]
 """
 import datetime
+import hashlib
 import re
 import sys
 from pathlib import Path
@@ -43,6 +50,15 @@ def norm(text):
 
 
 UNKNOWN_PARA = re.compile(r"(?ms)^\*\*Unknown:?\*\*.*?(?=\n\s*\n|\Z)")
+
+
+def text_digest(raw, b):
+    """Same as verify.py: hash of the title and the body, ignoring trailing whitespace on lines."""
+    m = re.search(r"(?m)^title:[ \t]*(.+)$", raw.split("\n---", 1)[0])
+    t = m.group(1).strip() if m else ""
+    t = t[1:-1] if len(t) > 1 and t[0] == t[-1] and t[0] in "'\"" else t
+    text = "\n".join(line.rstrip() for line in b.strip().splitlines())
+    return hashlib.sha256(f"{t}\0{text}".encode()).hexdigest()[:16]
 
 
 def body(text):
@@ -97,10 +113,30 @@ def main(root, log, max_words):
                 errs.append(f"{rel}: generated.at {at!r} is not an RFC 3339 time")
             elif t > now + datetime.timedelta(minutes=10):
                 errs.append(f"{rel}: generated.at {at} is in the future; set it to the real time of the change (date -u +%Y-%m-%dT%H:%M:%SZ)")
+        fm = raw.split("\n---", 1)[0]
+        st = re.search(r"(?m)^stale_after:[ \t]*['\"]?([^'\"\n]*)", fm)
+        if st and st.group(1).strip() not in ("", "null", "~"):
+            t = parse_time(st.group(1).strip())
+            if t is None:
+                errs.append(f"{rel}: stale_after {st.group(1).strip()!r} is not an RFC 3339 time or date; OKF treats it as stale")
+            elif t <= now:
+                warns.append(f"{rel}: stale since {st.group(1).strip()}; check it again against its source, then update the text or move stale_after")
+        gen = parse_time(at) if at else None
+        human = [parse_time(v) for v in re.findall(r"by:\s*['\"]?human:[^,'\"}\n]+['\"]?\s*,\s*at:\s*['\"]?([^'\"}\n,]+)", fm)]
+        current = [t for t in human if t and (gen is None or t >= gen)]
+        dg = re.search(r"(?m)^x-okf-interview-verified-digest:[ \t]*(\S+)", fm)
+        if current and dg and dg.group(1).strip("'\"") != text_digest(raw, b):
+            errs.append(f"{rel}: text changed after its human verification, but generated.at was not moved; the person never read this text "
+                        "(set generated.at to now and tell the user earlier verifications no longer count, or restore the text)")
+        elif current and not dg:
+            warns.append(f"{rel}: human verification has no x-okf-interview-verified-digest; record it with verify.py so a later edit is caught")
         prose = re.sub(r"```.*?```", "", b, flags=re.S)
         if PLACEHOLDER.search(prose):
             errs.append(f"{rel}: placeholder or TODO marker left in body")
         refs = set(re.findall(r"\[\^([^\]]+)\](?!:)", prose))
+        if not refs:
+            errs.append(f"{rel}: cites no source; every rule needs one (interview, incident, PR, code or document), "
+                        "so write it as a follow-up question instead until someone can say where it comes from")
         defs = set(re.findall(r"^\[\^([^\]]+)\]:\s*\S", prose, flags=re.M))
         for r in sorted(refs - defs):
             errs.append(f"{rel}: footnote [^{r}] is used but not defined")

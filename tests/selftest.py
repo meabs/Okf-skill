@@ -206,5 +206,35 @@ with tempfile.TemporaryDirectory() as td:
     r = run(SC / "check_content.py", d, "--log", fu)
     check("check_content: a copied question fails and an unknown follow-up ID is caught", r.returncode == 1 and "copies a follow-up question" in r.stdout and "F99" in r.stdout)
 
+    # No source, no rule; stale_after; verification pinned to the text; gaps added by agents.
+    d = fresh(tmp, "trust")
+    c = d / "invoices/timeouts-have-no-known-reason.md"
+    t = c.read_text()
+    c.write_text(re.sub(r"\[\^(engineer|code)\](?!:)", "", t))
+    r = run(SC / "check_content.py", d)
+    check("check_content: a concept that cites no source fails", r.returncode == 1 and "cites no source" in r.stdout)
+    c.write_text(t)
+    sub(c, "status: draft", "status: draft\nstale_after: \"2020-01-01\"")
+    r = run(SC / "check_content.py", d)
+    check("check_content: past stale_after warns, and find_concepts flags it", "stale since 2020-01-01" in r.stdout and
+          "[stale since 2020-01-01]" in run(SC / "find_concepts.py", d, "src/invoices/client.py#BatchClient.submit").stdout)
+    sub(c, 'stale_after: "2020-01-01"', 'stale_after: "next spring"')
+    check("check_content: malformed stale_after fails", run(SC / "check_content.py", d).returncode == 1)
+    sub(c, 'stale_after: "next spring"\n', "")
+    check("verify.py refuses anyone but human:<id>", run(SC / "verify.py", c, "--by", "agent:x").returncode != 0)
+    check("verify.py records a human verification", run(SC / "verify.py", c, "--by", "human:reviewer").returncode == 0)
+    r = run(SC / "check_content.py", d)
+    check("verified concept passes and find_concepts drops [unverified]", r.returncode == 0 and
+          "[unverified]" not in [l for l in run(SC / "find_concepts.py", d, "src/invoices/client.py#BatchClient.submit").stdout.splitlines() if "(3, 20)" in l][0])
+    sub(c, "change them only in a PR of their own", "change them freely")
+    r = run(SC / "check_content.py", d)
+    check("check_content: text edited after verification without moving generated.at fails", r.returncode == 1 and "changed after its human verification" in r.stdout)
+    gf = tmp / "gaps.md"
+    r1 = run(SC / "followups.py", "add", gf, "--anchor", "src/invoices/client.py#BatchClient.submit", "--q", "Is a 409 from the vendor a duplicate or a conflict?")
+    r2 = run(SC / "followups.py", "add", gf, "--anchor", "src/invoices/", "--q", "Who approves a new partner account?", "--hard-rule")
+    st = {x["id"]: x for x in json.loads(run(SC / "followups.py", "status", gf, "--bundle", EX, "--json").stdout)}
+    check("followups add numbers gaps and they are checkable", r1.stdout.strip() == "added F01" and r2.stdout.strip() == "added F02"
+          and st["F02"]["hard_rule"] and st["F01"]["questions"][0]["question"].startswith("Is a 409"))
+
 print(f"\n{len(fails)} failure(s)")
 sys.exit(1 if fails else 0)
