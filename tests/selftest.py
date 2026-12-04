@@ -157,5 +157,54 @@ with tempfile.TemporaryDirectory() as td:
     check("scaffold refuses to overwrite", run(SC / "new_concept.py", d / "decisions/x.md", "--type", "T", "--title", "t", "--description", "d",
                                               "--interview", "i", "--by", "p").returncode != 0)
 
+    # followups.py: state is derived on read; similarity proposes, a judgement pinned to the text settles.
+    import json
+    d = fresh(tmp, "settle")
+    fu = tmp / "settle-followups.md"
+    fu.write_text(
+        "* **F06** - `src/invoices/client.py#BatchClient.submit`. Why it matters: x. Ask: \"Where did 3 s connect and 20 s read come from?\" Concept: invoices/timeouts-have-no-known-reason.md\n"
+        "  * Q: Where did the 3 s connect and 20 s read timeouts in submit come from, and who approves a change to them?\n"
+        "* **F20** (done 2026-01-01) - `src/invoices/`. Why it matters: y. Ask: \"Agents changing this had to guess what the note describes. What is the right answer?\" Concept: none yet.\n")
+    def status():
+        r = run(SC / "followups.py", "status", fu, "--bundle", d, "--json")
+        return {x["id"]: x for x in json.loads(r.stdout)}
+    check("followups: baseline runs", run(SC / "followups.py", "baseline", fu, "--bundle", d, "--by", "process:test").returncode == 0)
+    st = status()
+    check("followups: after baseline the item is open and the gap holder is named", st["F06"]["state"] == "open" and st["F06"]["gap_recorded_in"] == ["invoices/timeouts-have-no-known-reason.md"])
+    check("followups: a generic friction Ask needs a question, and a hand-written done is reported", st["F20"]["state"] == "needs-question" and any("by hand" in n for n in st["F20"]["notes"]))
+    ans = d / "invoices/timeout-values-came-from-vendor.md"
+    ans.write_text("---\ntype: History\ntitle: \"The 3 s connect and 20 s read timeouts in submit came from the vendor's 2019 guide; the integration owner approves changes\"\n"
+                   "description: \"Read before changing the timeouts in submit.\"\nstatus: draft\nx-okf-interview-anchors: [\"src/invoices/client.py#BatchClient.submit\"]\n---\n\n"
+                   "The connect and read timeouts were copied from the vendor's 2019 integration guide. The integration owner approves any change.\n\n**Why:** the vendor closes idle reads after 25 s.\n")
+    look = d / "invoices/timeouts-are-logged.md"
+    look.write_text("---\ntype: Gotcha\ntitle: \"Log the connect and read timeout values in submit when a timeout fires\"\n"
+                    "description: \"Read before changing timeout handling in submit.\"\nstatus: draft\nx-okf-interview-anchors: [\"src/invoices/client.py#BatchClient.submit\"]\n---\n\n"
+                    "When submit hits its connect or read timeout, log both values so the 3 s and 20 s timeouts can be compared with the vendor's.\n\n**Why:** ops asked for it.\n")
+    st = status()
+    cands = [c["concept"] for c in st["F06"]["questions"][0].get("candidates", [])]
+    check("followups: a new concept that looks like an answer makes the item to-judge", st["F06"]["state"] == "to-judge" and "invoices/timeout-values-came-from-vendor.md" in cands)
+    j = lambda c, v: run(SC / "followups.py", "judge", fu, "--bundle", d, "F06", "--concept", c, "--verdict", v, "--by", "agent:test")
+    check("followups: judging a concept that still cites the item as an answer is refused", j("invoices/timeouts-have-no-known-reason.md", "answers").returncode != 0)
+    j("invoices/timeouts-are-logged.md", "does-not-answer")
+    st = status()
+    check("followups: a look-alike judged not to answer does not settle the item", st["F06"]["state"] in ("to-judge", "open") and "invoices/timeouts-are-logged.md" not in [c["concept"] for c in st["F06"]["questions"][0].get("candidates", [])])
+    j("invoices/timeout-values-came-from-vendor.md", "answers")
+    st = status()
+    check("followups: judged answer settles it and the stale Unknown: line is reported", st["F06"]["state"] == "settled" and any("still cited as open" in n for n in st["F06"]["notes"]))
+    sub(ans, "approves any change", "approves any change, after a load test")
+    check("followups: editing the answering concept reopens the item for judging", status()["F06"]["state"] == "to-judge")
+    sub(ans, "approves any change, after a load test", "approves any change")
+    t = fu.read_text(); fu.write_text(t.replace("who approves a change to them?\n", "who approves a change to them?\n  * Hard rule: yes\n", 1))
+    check("followups: a hard rule needs a person to confirm", status()["F06"]["state"] == "to-confirm")
+    check("followups: confirm refuses anyone but a human:<id>", run(SC / "followups.py", "confirm", fu, "--bundle", d, "F06", "--by", "agent:x").returncode != 0)
+    run(SC / "followups.py", "confirm", fu, "--bundle", d, "F06", "--by", "human:reviewer")
+    check("followups: confirmed hard rule settles", status()["F06"]["state"] == "settled")
+    run(SC / "followups.py", "assign", fu, "F20", "--to", "partner integration owner")
+    check("followups: assign is the one stored state", status()["F20"]["assigned"] == "partner integration owner")
+    sub(d / "invoices/timeouts-have-no-known-reason.md", "(follow-up F06)", "(follow-up F99)")
+    sub(d / "invoices/timeouts-have-no-known-reason.md", "Nobody knows why", "Where did the 3 s connect and 20 s read timeouts in submit come from, and who approves a change to them? Nobody knows why")
+    r = run(SC / "check_content.py", d, "--log", fu)
+    check("check_content: a copied question fails and an unknown follow-up ID is caught", r.returncode == 1 and "copies a follow-up question" in r.stdout and "F99" in r.stdout)
+
 print(f"\n{len(fails)} failure(s)")
 sys.exit(1 if fails else 0)

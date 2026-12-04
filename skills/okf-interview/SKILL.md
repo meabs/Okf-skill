@@ -138,26 +138,48 @@ Indexes are what an agent reads first, so make them the digest:
 
 Write the area index by hand once the concepts exist (skip `--index-note`, which appends in creation order). Add a dated entry to `log.md`.
 
-Then run all four checks and fix what they report:
+Then run the checks and fix what they report:
 
 ```sh
 python3 -I <skill-dir>/scripts/validate.py <bundle> --strict      # OKF conformance (upstream, needs PyYAML)
 python3 -I <skill-dir>/scripts/check_links.py <bundle>             # broken links, concepts missing from an index
 python3 -I <skill-dir>/scripts/check_content.py <bundle> --log <follow-ups>   # placeholders, footnotes, Q&A, code restatement, length
 python3 -I <skill-dir>/scripts/check_anchors.py <bundle> --repo <repo>        # anchors that no longer exist or changed since written
+python3 -I <skill-dir>/scripts/followups.py status <follow-ups> --bundle <bundle>  # which follow-ups a concept now answers
 ```
 
 `find_concepts.py <bundle> <path>[#symbol]` lists the rules anchored on a file or symbol (a directory anchor matches every file and symbol under it). It is what the agent-instructions pointer tells a coding agent to run before it edits a file.
 
 A passing check does not make content true. If PyYAML is missing, use a virtual environment rather than installing globally; if a check cannot run, say so.
 
-**Follow-ups file.** Keep open questions in a sibling file outside the bundle (for example `knowledge-followups.md`), one bullet per question:
+**Follow-ups file.** Keep open questions in a sibling file outside the bundle (for example `knowledge-followups.md`), one bullet per item, each with the question(s) the bundle must answer for it to close:
 
 ```markdown
-* **F01** (open) - `path#symbol`. Why it matters: <one line>. Ask: "<the exact question>". Concept: <area>/<file>.md
+* **F01** - `path#symbol`. Why it matters: <one line>. Ask: "<the question as you will put it to a person>". Concept: <area>/<file>.md
+  * Q: <the gap as a question: what an agent needs to know, with no names of who asked and none of their wording>
+  * Hard rule: yes        (when a wrong answer costs money, data, credentials or repeats an incident)
 ```
 
-In the concept, cite it at the end of the `Unknown:` line as `(follow-up F01)` or `(follow-ups F01, F02)`; `check_content.py --log` checks the ID exists. When a later session answers it, update the concept and change `(open)` to `(done YYYY-MM-DD)`.
+In the concept, cite the item only at the end of the `Unknown:` line, as `(follow-up F01)` or `(follow-ups F01, F02)`; `check_content.py --log` checks the ID exists, warns about an `Unknown:` line with no ID or an ID cited elsewhere, and fails a concept that copies a question in. The concept states the gap; the question, and anything about who asked, stays in the follow-ups file.
+
+**Nobody ticks an item off: its state is worked out on every read.** Do not write `(done)`. `followups.py status` re-runs each item's questions against the bundle as it is now:
+
+```sh
+python3 -I <skill-dir>/scripts/followups.py baseline <follow-ups> --bundle <bundle> --by process:baseline   # once, right after writing
+python3 -I <skill-dir>/scripts/followups.py status   <follow-ups> --bundle <bundle>
+```
+
+| State | Meaning | Stored? |
+|---|---|---|
+| open | no concept looks like an answer, or every candidate was judged not to answer | no |
+| assigned | open, and someone owns it (`followups.py assign F01 --to "<role>"`) | yes, the only stored state |
+| to-judge | a concept added or changed since looks like an answer | no |
+| to-confirm | an agent judged it answered; it is a hard rule, so a person must confirm | judgement only |
+| settled | every question has an answering concept, judged (and confirmed for hard rules) against that concept's current text | no |
+
+Word overlap only proposes candidates; it never settles an item. The closest match is often the concept that records the gap, or a rule about the same code that does not answer the question (in a test, three concepts scored 0.72 to 1.0 against questions they did not answer). So for each `to-judge` candidate, read the question and the concept and decide strictly: *would an agent reading only this concept get this question right?* Part of an answer, a rule about what to do meanwhile, or "nobody knows" is `does-not-answer`. Record it: `followups.py judge <follow-ups> --bundle <bundle> F01 --q 1 --concept <path> --verdict answers|does-not-answer --by agent:<model>`. For a hard rule, ask the person to confirm and record it with `followups.py confirm ... F01 --by human:<id>`; never confirm on a person's behalf.
+
+A judgement is stored with a hash of the question and the concept's text. When either changes, or the concept is deprecated or deleted, the judgement stops counting and the item goes back to `to-judge` or `open` by itself. A concept that still cites the item never counts as its answer; once an item settles, `status` names any concept still citing it, and that `Unknown:` line is the next edit.
 
 A `Known Unknown` concept may have no reason to give; that is the point of it. Do not invent one; `check_content.py` does not ask for **Why:** on that type.
 
@@ -182,8 +204,8 @@ Two optional ways to put a rule where the agent already looks, proposed to the u
 
 ## Updating a bundle
 
-Read `index.md`, `log.md` and the follow-ups file first; agents working in the repository add follow-ups when a concept disagrees with the code, and AgentFrictionLoop's `review.py okf-followups` appends entries from agents' friction notes (they end `Source: friction notes fbl:...`); those are your first questions. Run `check_anchors.py` to find concepts whose code moved, and ask the engineer about those next. Keep stable paths, unknown frontmatter keys, `verified` history and text a person wrote. Change `generated.at` only when the meaning changes, set it to the real time from `date -u +%Y-%m-%dT%H:%M:%SZ` (never a typed or rounded time: a later one hides code changes from `check_anchors.py`), and tell the user that earlier verifications no longer count. Retire a concept with `status: deprecated` (and `superseded_by` when replaced) rather than deleting it.
+Read `index.md`, `log.md` and the follow-ups file first. Follow-ups come from three places: earlier interviews, agents working in the repository (when a concept disagrees with the code), and AgentFrictionLoop's `review.py okf-followups`, which appends one item per gap agents had to guess at, with the agent's note as its `Q:` (these end `Source: friction notes fbl:...`). Before the interview, rewrite each friction `Q:` as a precise question about the gap, keeping out the agent's wording and anything that names a person or ticket. Then run `followups.py status`: judge every `to-judge` candidate first (a concept added since may already answer it), and start the interview from what is still `open` or `assigned`, hard rules first. After writing, run `status` again: what you answered should now settle, and anything still citing a settled item needs its `Unknown:` line updated. Run `check_anchors.py` to find concepts whose code moved, and ask the engineer about those next. Keep stable paths, unknown frontmatter keys, `verified` history and text a person wrote. Change `generated.at` only when the meaning changes, set it to the real time from `date -u +%Y-%m-%dT%H:%M:%SZ` (never a typed or rounded time: a later one hides code changes from `check_anchors.py`), and tell the user that earlier verifications no longer count. Retire a concept with `status: deprecated` (and `superseded_by` when replaced) rather than deleting it.
 
 ## Report
 
-Tell the user: the areas covered; the concept paths with their one-line rules; the open follow-up IDs, including rules worth turning into tests; any contradictions between the engineer and the code; the check results; and the proposed agent-instructions pointer. Never describe a simulated interview as evidence that the skill works.
+Tell the user: the areas covered; the concept paths with their one-line rules; the follow-ups by state from `followups.py status` (what settled this session, what is to-confirm and needs a person, what is still open), including rules worth turning into tests; any contradictions between the engineer and the code; the check results; and the proposed agent-instructions pointer. Never describe a simulated interview as evidence that the skill works.
