@@ -3,6 +3,7 @@
 Usage: python3 -I tests/selftest.py"""
 import shutil
 import subprocess
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -103,6 +104,14 @@ with tempfile.TemporaryDirectory() as td:
     t2 = f.read_text()
     f.write_text(t2[:t2.index("**Why:**")] + "\n[^engineer]: Engineer interview\n")
     check("check_content warns when no reason is given", "no reason given" in run(SC / "check_content.py", d).stdout)
+
+    d = fresh(tmp, "future")
+    f = d / "invoices/no-chunking-here.md"
+    t2 = f.read_text()
+    old_at = re.search(r'(?m)^  at: "([^"]+)"', t2).group(1)
+    f.write_text(t2.replace(old_at, "2999-01-01T09:00:00+00:00", 1))
+    r = run(SC / "check_content.py", d)
+    check("check_content rejects a generated.at in the future", r.returncode == 1 and "in the future" in r.stdout)
 
     d = fresh(tmp, "anchors")
     f = d / "invoices/no-chunking-here.md"

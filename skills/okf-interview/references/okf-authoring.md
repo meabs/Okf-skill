@@ -50,7 +50,7 @@ Use relative Markdown links between concepts, such as `../decisions/replay.md`. 
 
 ## Trust, lifecycle, and extensions
 
-`generated.by` records the real producer, in `<product>/<model-or-version>` or `<scheme>:<id>` form. `generated.at` is the actual last meaningful change time. Do not guess a model identifier you do not know; use a truthful actor such as `process:okf-interview-author` and explain it if necessary.
+`generated.by` records the real producer, in `<product>/<model-or-version>` or `<scheme>:<id>` form. `generated.at` is the actual last meaningful change time: take it from `date -u +%Y-%m-%dT%H:%M:%SZ` (or let `new_concept.py` set it), never type or round it; `check_content.py` rejects a time in the future. Do not guess a model identifier you do not know; use a truthful actor such as `process:okf-interview-author` and explain it if necessary.
 
 `verified` records actual confirmation of the finished content with `by` and `at`. No current event means unverified; a current non-human event means machine-confirmed; a current `human:<id>` event means human-reviewed. Structural validation is not content verification. A simulated engineer is never a human reviewer. Preserve old events. Only current verifications count: one is current when its `at` is equal to or later than `generated.at`, so a change in meaning makes earlier reviews history and the tier drops until a person confirms again.
 
