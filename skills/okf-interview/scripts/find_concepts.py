@@ -4,13 +4,11 @@
 Matches each path against the `x-okf-interview-anchors` of every concept (an anchor `src/a.py#Sym` matches the file
 `src/a.py`; an anchor that is a directory matches every file under it). Pass `path#symbol` to narrow to concepts
 anchored on that symbol (or on the whole file). Prints one line per concept:
-the rule (title), its file, the type, and a flag when the agent should check before relying on it: [stale since
-<date>] past stale_after, [unverified] with no current human verification.  Prints nothing when no concept applies, so it is cheap to call before
+the rule (title), its file, and the type.  Prints nothing when no concept applies, so it is cheap to call before
 every change, from an agent instructions file or a pre-edit hook.  Deprecated concepts are skipped.
 Standard library only.
 Usage: python3 -I find_concepts.py <bundle-root> <path>[#symbol] [...]   (paths relative to the repository root)
 """
-import datetime
 import re
 import sys
 from pathlib import Path
@@ -47,29 +45,6 @@ def matches(anchor, query):
     return not (asym and qsym) or asym == qsym or asym.endswith("." + qsym) or qsym.endswith("." + asym)
 
 
-def when(v):
-    try:
-        t = datetime.datetime.fromisoformat(v.strip().strip("'\"").replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return t if t.tzinfo else t.replace(tzinfo=datetime.timezone.utc)
-
-
-def flags(fm):
-    out = []
-    st = scalar(fm, "stale_after")
-    if st and st not in ("null", "~"):
-        t = when(st)
-        if t is None or t <= datetime.datetime.now(datetime.timezone.utc):
-            out.append(f"stale since {st}" if t else f"stale (malformed stale_after {st})")
-    gen = re.search(r"(?m)^\s+at:\s*['\"]?([^'\"\n]+)", fm.split("generated:", 1)[1]) if "generated:" in fm else None
-    g = when(gen.group(1)) if gen else None
-    human = [when(v) for v in re.findall(r"by:\s*['\"]?human:[^,'\"}\n]+['\"]?\s*,\s*at:\s*['\"]?([^'\"}\n,]+)", fm)]
-    if not any(t and (g is None or t >= g) for t in human):
-        out.append("unverified")
-    return "".join(f" [{f}]" for f in out)
-
-
 def main(root, paths):
     hits = []
     for md in sorted(root.rglob("*.md")):
@@ -79,9 +54,9 @@ def main(root, paths):
         if not m or not scalar(m.group(1), "type") or scalar(m.group(1), "status") == "deprecated":
             continue
         if any(matches(a, p) for a in anchors(m.group(1)) for p in paths):
-            hits.append((md.relative_to(root), scalar(m.group(1), "title") or md.stem, scalar(m.group(1), "type"), flags(m.group(1))))
-    for rel, title, typ, fl in hits:
-        print(f"- {title} ({typ}){fl}: {root / rel}")
+            hits.append((md.relative_to(root), scalar(m.group(1), "title") or md.stem, scalar(m.group(1), "type")))
+    for rel, title, typ in hits:
+        print(f"- {title} ({typ}): {root / rel}")
     return 0
 
 
