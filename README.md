@@ -24,21 +24,82 @@ The [OKF experiments](https://github.com/meabs/OKFExperiment) measured this. Kno
 
 It does not describe what functions do, list fields, or explain library behaviour.
 
-## Quick start
+## Install
 
-Clone this repository:
+The skill is one self-contained folder, [`skills/okf-interview/`](skills/okf-interview/), in the open [Agent Skills](https://agentskills.io) layout: a `SKILL.md` with `name` and `description` frontmatter, plus `references/` and `scripts/`. Any agent that reads that layout can use it, and any agent that can read a file can follow it by path. It uses the coding agent you already have: no upstream OKF plugin, model API key, database or hosted service.
+
+**Requirements:** `git`, and Python 3.9 or later for the helper scripts. Only `validate.py` needs a third-party package (PyYAML); every other script uses the standard library.
+
+### 1. Get the folder
+
+Clone the repository once:
 
 ```sh
 git clone https://github.com/meabs/Okf-skill.git
 ```
 
-Give your coding agent the path to [`skills/okf-interview/SKILL.md`](skills/okf-interview/SKILL.md) and a project to inspect:
+Or, if you have Node.js 22.20 or later, let the [`skills`](https://github.com/vercel-labs/skills) CLI copy it into the right place for your agent (it asks which agents to install for; add `-g` to install for your user rather than the current project):
 
-> Use the skill at `<checkout>/skills/okf-interview/SKILL.md`. Scout `src/invoices/` and its git history, then interview me about what an agent could not work out from the code. Write the bundle to `knowledge/` and open questions to `knowledge-followups.md`.
+```sh
+npx skills add meabs/Okf-skill --skill okf-interview
+```
 
-Replace `<checkout>` with the absolute path to this repository. For agents that support skill discovery, copy the entire `skills/okf-interview/` folder into the agent's documented skills directory. The folder is self-contained, apart from the validator's Python dependency.
+### 2. Put it where your agent looks for skills
 
-The skill uses the coding agent you already have. It does not require the upstream OKF plugin, a separate model API key, a database, or a hosted service.
+Copy the whole `skills/okf-interview/` folder, not only `SKILL.md`, into one of these directories. Use the project directory to share the skill with everyone who works on that repository (commit it), or the user directory to have it in every project on your machine.
+
+| Agent | Project directory | User directory |
+| --- | --- | --- |
+| Claude Code | `.claude/skills/` | `~/.claude/skills/` |
+| OpenAI Codex | `.agents/skills/` | `~/.agents/skills/` |
+| GitHub Copilot (VS Code, CLI, cloud agent) | `.github/skills/`, `.agents/skills/` or `.claude/skills/` | `~/.copilot/skills/` or `~/.agents/skills/` |
+| Cursor | `.agents/skills/` | `~/.cursor/skills/` |
+| Gemini CLI | `.agents/skills/` | `~/.gemini/skills/` |
+| OpenCode | `.agents/skills/` | `~/.config/opencode/skills/` |
+
+For example, for every project on your machine in Claude Code, or for one repository in any agent that reads `.agents/skills/`:
+
+```sh
+mkdir -p ~/.claude/skills && cp -R Okf-skill/skills/okf-interview ~/.claude/skills/
+mkdir -p .agents/skills  && cp -R /path/to/Okf-skill/skills/okf-interview .agents/skills/
+```
+
+These paths come from each agent's documentation at the time of writing; if your agent does not list the skill, check its current docs for the skills directory and restart the agent after copying. Codex also reads [`agents/openai.yaml`](skills/okf-interview/agents/openai.yaml) for the skill's display name and default prompt.
+
+**Any other agent**, or one without skill discovery: skip the copy and point the agent at the file:
+
+> Use the skill at `/path/to/Okf-skill/skills/okf-interview/SKILL.md`.
+
+### 3. Install the validator's dependency
+
+From the repository (or from the copied folder's parent), once:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt   # PyYAML, for validate.py
+```
+
+The skill tells the agent to use a virtual environment rather than install PyYAML globally, and to say so if a check cannot run.
+
+### 4. Check the install
+
+Ask the agent "what skills do you have?" and look for `okf-interview`, or run the self-test from a clone:
+
+```sh
+python3 -I tests/selftest.py
+```
+
+## Quick start
+
+With the skill installed, give your coding agent a project to inspect:
+
+> Use the okf-interview skill. Scout `src/invoices/` and its git history, then interview me about what an agent could not work out from the code. Write the bundle to `knowledge/` and open questions to `knowledge-followups.md`.
+
+The skill ends by proposing a few lines for the agent instructions file your agents read (`AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md` or the like), so later sessions in any harness find the bundle before they edit.
+
+## Slides
+
+[`docs/okf-and-friction-loop.pptx`](docs/okf-and-friction-loop.pptx) is an 18-slide technical walkthrough of how this skill and the [Agent Friction Loop](https://github.com/meabs/AgentFrictionLoop) work, separately and together, with diagrams and real artefacts from the test runs. Speaker notes carry the detail behind each slide.
 
 ## How it works
 
@@ -129,6 +190,7 @@ The example in `examples/invoice-import/after/` was produced by a fresh agent fo
 | [`skills/okf-interview/scripts/check_anchors.py`](skills/okf-interview/scripts/check_anchors.py) | Drift check: anchored code that is gone or changed since the concept was written (standard library only) |
 | [`skills/okf-interview/scripts/new_concept.py`](skills/okf-interview/scripts/new_concept.py) | Scaffold a concept with correct frontmatter and footnotes |
 | [`examples/`](examples/) | Before/after output on one synthetic scenario, with interview evidence |
+| [`docs/okf-and-friction-loop.pptx`](docs/okf-and-friction-loop.pptx) | Slide deck: how this skill and the Agent Friction Loop work, with diagrams and speaker notes |
 
 ## License and attribution
 
