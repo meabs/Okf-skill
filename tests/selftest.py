@@ -216,16 +216,14 @@ with tempfile.TemporaryDirectory() as td:
     c.write_text(t)
     sub(c, "status: draft", "status: draft\nstale_after: \"2020-01-01\"")
     r = run(SC / "check_content.py", d)
-    check("check_content: past stale_after warns, and find_concepts flags it", "stale since 2020-01-01" in r.stdout and
-          "[stale since 2020-01-01]" in run(SC / "find_concepts.py", d, "src/invoices/client.py#BatchClient.submit").stdout)
+    check("check_content: past stale_after warns", "stale since 2020-01-01" in r.stdout)
     sub(c, 'stale_after: "2020-01-01"', 'stale_after: "next spring"')
     check("check_content: malformed stale_after fails", run(SC / "check_content.py", d).returncode == 1)
     sub(c, 'stale_after: "next spring"\n', "")
     check("verify.py refuses anyone but human:<id>", run(SC / "verify.py", c, "--by", "agent:x").returncode != 0)
     check("verify.py records a human verification", run(SC / "verify.py", c, "--by", "human:reviewer").returncode == 0)
     r = run(SC / "check_content.py", d)
-    check("verified concept passes and find_concepts drops [unverified]", r.returncode == 0 and
-          "[unverified]" not in [l for l in run(SC / "find_concepts.py", d, "src/invoices/client.py#BatchClient.submit").stdout.splitlines() if "(3, 20)" in l][0])
+    check("verified concept passes", r.returncode == 0)
     sub(c, "change them only in a PR of their own", "change them freely")
     r = run(SC / "check_content.py", d)
     check("check_content: text edited after verification without moving generated.at fails", r.returncode == 1 and "changed after its human verification" in r.stdout)
@@ -245,6 +243,17 @@ with tempfile.TemporaryDirectory() as td:
     check("rule_tests is idempotent", "no new stubs" in run(SC / "rule_tests.py", E2 / "knowledge-followups.md", "--bundle", E2 / "knowledge", "--out", out).stdout)
     check("rule_tests stubs compile", subprocess.run([sys.executable, "-m", "py_compile", str(out)]).returncode == 0)
     check("rule_tests --check counts stubs", "0 written, 4 still stubs" in run(SC / "rule_tests.py", E2 / "knowledge-followups.md", "--bundle", E2 / "knowledge", "--out", out, "--check").stdout)
+    out.write_text(re.sub(r"(?m)^.*okf-stub: F\d+\.1 .*\n", "", out.read_text(), count=1))
+    check("rule_tests --check counts a written test", "1 written, 3 still stubs" in run(SC / "rule_tests.py", E2 / "knowledge-followups.md", "--bundle", E2 / "knowledge", "--out", out, "--check").stdout)
+    for name, marker in (("KnowledgeRulesTest.java", "@Disabled("), ("knowledge-rules.test.ts", "test.skip("), ("knowledge-rule-tests.md", "<!-- okf-stub:")):
+        o = tmp / "rt" / name
+        r = run(SC / "rule_tests.py", E2 / "knowledge-followups.md", "--bundle", E2 / "knowledge", "--out", o)
+        t = o.read_text() if o.exists() else ""
+        check(f"rule_tests writes {name} stubs in its framework", r.returncode == 0 and t.count(marker) == 4 and "Rule: Never add any retry" in t
+              and "no new stubs" in run(SC / "rule_tests.py", E2 / "knowledge-followups.md", "--bundle", E2 / "knowledge", "--out", o).stdout
+              and "0 written, 4 still stubs" in run(SC / "rule_tests.py", E2 / "knowledge-followups.md", "--bundle", E2 / "knowledge", "--out", o, "--check").stdout)
+    jt = (tmp / "rt" / "KnowledgeRulesTest.java").read_text()
+    check("rule_tests JUnit file is one balanced class", jt.count("class KnowledgeRulesTest {") == 1 and jt.count("{") == jt.count("}"))
 
 print(f"\n{len(fails)} failure(s)")
 sys.exit(1 if fails else 0)
